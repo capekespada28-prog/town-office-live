@@ -222,7 +222,7 @@
         <div id="toastLayer" class="absolute inset-x-0 bottom-4 z-30 pointer-events-none flex flex-col items-center gap-1"></div>
 
         <div id="giftBadge" class="absolute right-1.5 top-[50%] z-20 pointer-events-none bg-slate-900/90 border border-amber-400 rounded-full px-2 py-1 text-[9px] font-black text-amber-300" style="display:none">🎁 Gifts</div>
-        <div id="tipBubble" class="absolute left-[5%] right-[5%] bottom-16 z-20 pointer-events-none bg-white text-slate-900 rounded-2xl px-3 py-2 text-[11px] font-extrabold text-center shadow-2xl opacity-0 transition-opacity duration-700">💡 Tap Likes to charge 2× Energy! Use !coffee for speed & !claim for boxes</div>
+        <div id="tipBubble" class="absolute left-[5%] right-[5%] bottom-16 z-20 pointer-events-none bg-white text-slate-900 rounded-2xl px-3 py-2 text-[11px] font-extrabold text-center shadow-2xl opacity-0 transition-opacity duration-700">💡 Tap Likes to charge 2× Energy! Use !coffee for speed & !claim for boxes<br>Pick your team: !tech !sales !design !hr</div>
         <div id="giftPanel" class="absolute right-1.5 top-[50%] -translate-y-1/2 flex flex-col gap-1 z-20 pointer-events-none opacity-95">
           <div class="bg-slate-900/85 backdrop-blur-sm border border-orange-400/50 rounded-lg px-1.5 py-0.5 flex items-center gap-1 shadow-md">
             <span class="text-[11px]">☕</span>
@@ -273,7 +273,7 @@
 
         <div class="flex-1 px-2.5 py-1 flex flex-col justify-between text-[8px] text-slate-400/90 bg-gradient-to-b from-slate-900/90 to-slate-950">
           <div class="flex items-center justify-between gap-1">
-            <span class="flex flex-wrap gap-1.5 text-[13px] font-black"><b class="bg-slate-800 border border-slate-600 rounded-md px-1.5 py-0.5 text-sky-300">!work</b><b class="bg-slate-800 border border-slate-600 rounded-md px-1.5 py-0.5 text-orange-300">!coffee</b><b class="bg-slate-800 border border-slate-600 rounded-md px-1.5 py-0.5 text-emerald-300">!rank</b><b class="bg-slate-800 border border-slate-600 rounded-md px-1.5 py-0.5 text-cyan-300">!dept</b><b class="bg-slate-800 border border-slate-600 rounded-md px-1.5 py-0.5 text-yellow-300">!claim</b></span>
+            <span class="flex flex-wrap gap-1.5 text-[13px] font-black"><b class="bg-slate-800 border border-slate-600 rounded-md px-1.5 py-0.5 text-sky-300">!work</b><b class="bg-slate-800 border border-slate-600 rounded-md px-1.5 py-0.5 text-orange-300">!coffee</b><b class="bg-slate-800 border border-slate-600 rounded-md px-1.5 py-0.5 text-emerald-300">!rank</b><b class="bg-slate-800 border border-slate-600 rounded-md px-1.5 py-0.5 text-cyan-300">!tech</b><b class="bg-slate-800 border border-slate-600 rounded-md px-1.5 py-0.5 text-amber-300">!sales</b><b class="bg-slate-800 border border-slate-600 rounded-md px-1.5 py-0.5 text-pink-300">!design</b><b class="bg-slate-800 border border-slate-600 rounded-md px-1.5 py-0.5 text-emerald-300">!hr</b><b class="bg-slate-800 border border-slate-600 rounded-md px-1.5 py-0.5 text-yellow-300">!claim</b></span>
             <button id="bgmBtn" class="bg-slate-800/90 hover:bg-slate-700 text-slate-200 px-1.5 py-0.5 rounded-full border border-slate-600 transition text-[7px] font-bold shrink-0">🎵 ON</button>
           </div>
           <div class="text-[7px] text-slate-500 text-center pb-0.5">(TikTok LIVE Chat Safe Zone)</div>
@@ -334,7 +334,7 @@
           <button id="btnCmdRank" class="bg-slate-700 hover:bg-slate-600 active:scale-95 text-white text-[10px] font-extrabold py-1.5 rounded-lg shadow transition">🪪 !rank</button>
           <button id="btnCmdWork" class="bg-sky-600 hover:bg-sky-500 active:scale-95 text-white text-[10px] font-extrabold py-1.5 rounded-lg shadow transition">💻 !work</button>
           <button id="btnCmdCoffee" class="bg-amber-600 hover:bg-amber-500 active:scale-95 text-white text-[10px] font-extrabold py-1.5 rounded-lg shadow transition">☕ !coffee</button>
-          <button id="btnDeptSwitch" class="bg-cyan-700 hover:bg-cyan-600 active:scale-95 text-white text-[10px] font-extrabold py-1.5 rounded-lg shadow transition">🏷️ !dept</button>
+          <button id="btnDeptSwitch" class="bg-cyan-700 hover:bg-cyan-600 active:scale-95 text-white text-[10px] font-extrabold py-1.5 rounded-lg shadow transition">🏷️ !team</button>
           <button id="btnMeteor" class="bg-red-700 text-white text-[10px] font-extrabold py-1.5 rounded-lg">☄️ Meteor</button>
           <button id="btnDelay" class="bg-lime-800 text-white text-[10px] font-extrabold py-1.5 rounded-lg">🐢 Delay</button>
           <button id="btnAfk" class="bg-slate-700 text-white text-[10px] font-extrabold py-1.5 rounded-lg">🏠 Test AFK</button>
@@ -593,7 +593,12 @@
       let width = 380, height = 500;
       let currentScene = 'office';
       let autoCycle = true, camCountdown = 14;
-      let gameMinutes = 9 * 60;
+      let gameMinutes = 9 * 60, gameDay = 1;
+      const GAME_MIN_PER_SEC = 0.25; // 1 in-game minute = 4 real seconds
+      function advanceClock(mins) {
+        gameMinutes += mins;
+        while (gameMinutes >= 1440) { gameMinutes -= 1440; gameDay++; }
+      }
       let weather = 'clear', weatherTimer = 28;
       let energy = 30;
       let coffeeRushTimer = 0, fireDrillTimer = 0, paydayTimer = 0;
@@ -804,6 +809,8 @@
 
       const ROCKET_GOAL = 8000, CITY_DONE = 13000;
       let lastTip = 0, delay = null, meteor = null, shakeUntil = 0, ceoAt = 0, lastTotal = null, nextSetback = Date.now() + 7 * 60000;
+      const meteorWait = () => (25 + Math.random() * 10) * 60000;
+      let nextMeteor = Date.now() + meteorWait();
       function totalOf(p) { return p.total ?? [0, 450, 1350, 2950, 5550][p.rank || 0] + (p.exp === 9999 ? 0 : p.exp || 0); }
       function news(msg) { elTicker.textContent = `🚨 BREAKING: ${msg}`; logEvent(msg, 'text-rose-300 font-bold'); }
       function crown(force) {
@@ -868,7 +875,8 @@
         if (unlocked && !space.launch && gain > 0) { space.rocket = Math.min(ROCKET_GOAL, space.rocket + gain); if (space.rocket >= ROCKET_GOAL) launch(); }
         if (space.launch && now - space.launch > 8000) prestige();
         if (meteor && now - meteor.born > 1200) impact();
-        if (now > nextSetback) { nextSetback = now + (6 + Math.random() * 5) * 60000; if (onFloor.size && !crisis) Math.random() < 0.5 ? startMeteor() : startDelay(); }
+        if (now > nextSetback) { nextSetback = now + (6 + Math.random() * 5) * 60000; if (onFloor.size && !crisis) startDelay(); }
+        if (now > nextMeteor && onFloor.size && !crisis && !space.launch) { nextMeteor = now + meteorWait(); startMeteor(); }
         workers.forEach(w => {
           const q = playerDB[w.id];
           if (q && w.state !== 'LEAVE' && now - Math.max(q.lastActive || 0, w.born) > AWAY_MS) {
@@ -938,7 +946,7 @@
         try {
           localStorage.setItem(SAVE_KEY, JSON.stringify({
             version: 3, companyLevel, companyExp, totalTownExp, deptScores, players: playerDB,
-            space, shift: { scores: shift.scores, boost: shift.boost, left: shift.endsAt - Date.now() }, savedAt: Date.now()
+            gameDay, gameMinutes, meteorIn: nextMeteor - Date.now(), space, shift: { scores: shift.scores, boost: shift.boost, left: shift.endsAt - Date.now() }, savedAt: Date.now()
           }));
           elSavedCount.textContent = Object.keys(playerDB).length;
           if (showStatus) elSaveTimestamp.textContent = `Saved ${new Date().toTimeString().slice(0, 8)}`;
@@ -953,6 +961,9 @@
           companyLevel = data.companyLevel || 1;
           companyExp = data.companyExp || 0;
           totalTownExp = data.totalTownExp ?? companyExp;
+          gameDay = data.gameDay || 1;
+          gameMinutes = data.gameMinutes ?? gameMinutes;
+          if (data.meteorIn !== undefined) nextMeteor = Date.now() + Math.max(60000, data.meteorIn);
           deptScores = data.deptScores || { TECH: 0, SALES: 0, DESIGN: 0, HR: 0 };
           playerDB = data.players || {};
           if (data.shift) shift = { scores: { ...zeroScores(), ...data.shift.scores }, boost: data.shift.boost, endsAt: Date.now() + Math.max(0, data.shift.left) };
@@ -1127,7 +1138,8 @@
         touch(p);
         const w = spawnWorker(p, 'WALK_TO_DESK');
         let msg = clean(text).trim().toLowerCase();
-        if (msg === '!dept') msg = '!' + DEPTS[(DEPTS.indexOf(p.department) + 1) % 4].toLowerCase();
+        const team = msg.match(/^!team(?:\s+(tech|sales|design|hr))?$/);
+        if (team) msg = '!' + (team[1] || DEPTS[(DEPTS.indexOf(p.department) + 1) % 4].toLowerCase());
         if (msg.startsWith('!work')) { easeDelay(); if (Date.now() - lastTip > 20000) showTip(); }
         if (msg.startsWith('!')) clockIn(p);
 
@@ -1744,7 +1756,7 @@
       }
 
       function update(dt) {
-        gameMinutes = (gameMinutes + dt * 5.2) % (24 * 60);
+        advanceClock(dt * GAME_MIN_PER_SEC);
         weatherTimer -= dt;
         if (weatherTimer <= 0) {
           weatherTimer = 26 + Math.random() * 18;
@@ -1875,7 +1887,7 @@
         elCeoSpotlight.textContent = ceo ? `@${ceo.name} • ${ceo.occupation || 'CEO'}` : 'Vacant';
         elHofTopList.textContent = sorted.slice(0, 2).map((p, i) => `${i + 1}. ${p.name}`).join(' • ') || 'None';
 
-        elTimeLabel.textContent = formatTime(gameMinutes);
+        elTimeLabel.textContent = `${gameDay > 7 ? `Week ${Math.ceil(gameDay / 7)} • ` : ''}Day ${gameDay} • ${formatTime(gameMinutes)}`;
         const hr = gameMinutes / 60;
         elDayPhase.textContent = (hr >= 6 && hr < 12) ? 'Pagi' : (hr < 17 ? 'Petang' : (hr < 20 ? 'Senja' : 'Malam'));
         elWeatherIcon.textContent = weather === 'clear' ? '☀️' : (weather === 'rain' ? '🌧️' : '🌠');
@@ -1912,7 +1924,7 @@
 
       document.querySelectorAll('.scene-pill').forEach(btn => btn.addEventListener('click', () => { AudioSys.click(); setScene(btn.dataset.scene); }));
       document.getElementById('btnWeatherCycle').addEventListener('click', () => { weather = weather === 'clear' ? 'rain' : (weather === 'rain' ? 'meteor' : 'clear'); AudioSys.click(); });
-      document.getElementById('btnTimeCycle').addEventListener('click', () => { gameMinutes = (gameMinutes + 6 * 60) % (24 * 60); AudioSys.click(); });
+      document.getElementById('btnTimeCycle').addEventListener('click', () => { advanceClock(6 * 60); AudioSys.click(); });
 
       const nextSim = () => {
         const n = STARTER_NAMES[simUserCounter % STARTER_NAMES.length] + simUserCounter;
@@ -1984,6 +1996,7 @@
         onFloor.clear(); chargers.clear(); popups = []; parcel = null; chargeUntil = 0; crisis = null; combo = { count: 0, until: 0 };
         shift = { scores: zeroScores(), endsAt: Date.now() + SHIFT_MS, boost: null };
         document.getElementById('crisisPanel').classList.add('hidden');
+        gameDay = 1; gameMinutes = 9 * 60; nextMeteor = Date.now() + meteorWait();
         space = { prestige: 0, rocket: 0, launch: 0 }; delay = meteor = lastTotal = null;
         playerDB = {}; workers = []; companyLevel = 1; companyExp = 0; totalTownExp = 0;
         deptScores = { TECH: 0, SALES: 0, DESIGN: 0, HR: 0 };
