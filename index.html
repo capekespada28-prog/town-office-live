@@ -1847,16 +1847,10 @@
       document.getElementById('btnWsReconnect').addEventListener('click', connectTikFinity);
       document.getElementById('autoCamToggle').addEventListener('change', (e) => { autoCycle = e.target.checked; });
 
-      loadGame();
-      if (workers.length === 0) {
-        STARTER_NAMES.slice(0, 6).forEach((name, i) => {
-          const p = getOrCreatePlayer(name.toLowerCase(), name, i < 5);
-          p.rank = i === 0 ? 4 : (i === 1 ? 3 : (i === 2 ? 2 : (i < 5 ? 1 : 0)));
-          p.department = DEPTS[i % DEPTS.length];
-          spawnWorker(p, i < 5 ? 'WORK' : 'QUEUE');
-        });
-        saveGame(false);
+      if (new URLSearchParams(location.search).get('reset') === '1') {
+        try { localStorage.removeItem(SAVE_KEY); } catch (err) {}
       }
+      loadGame();
 
       for (let i = 0; i < 6; i++) {
         vehicles.push({
