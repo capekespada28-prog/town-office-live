@@ -335,6 +335,7 @@
           <button id="btnCmdWork" class="bg-sky-600 hover:bg-sky-500 active:scale-95 text-white text-[10px] font-extrabold py-1.5 rounded-lg shadow transition">💻 !work</button>
           <button id="btnCmdCoffee" class="bg-amber-600 hover:bg-amber-500 active:scale-95 text-white text-[10px] font-extrabold py-1.5 rounded-lg shadow transition">☕ !coffee</button>
           <button id="btnDeptSwitch" class="bg-cyan-700 hover:bg-cyan-600 active:scale-95 text-white text-[10px] font-extrabold py-1.5 rounded-lg shadow transition">🏷️ !team</button>
+          <button id="btnSong" class="bg-cyan-800 text-white text-[10px] font-extrabold py-1.5 rounded-lg">🎵 Next Song</button>
           <button id="btnTier" class="bg-amber-600 text-white text-[10px] font-extrabold py-1.5 rounded-lg">🏗️ +1 Building Tier</button>
           <button id="btnMeteor" class="bg-red-700 text-white text-[10px] font-extrabold py-1.5 rounded-lg">☄️ Meteor</button>
           <button id="btnDelay" class="bg-lime-800 text-white text-[10px] font-extrabold py-1.5 rounded-lg">🐢 Delay</button>
@@ -508,6 +509,15 @@
         }), 'repeat');
       }
 
+      const SONGS = [
+        { name: 'Kopi Pagi',     beat: 0.37, wave: 'sine',     lead: [3, 7],    chords: [[60,64,67,71],[57,60,64,67],[62,65,69,72],[55,59,62,65]] },
+        { name: 'Teh Tarik Jazz', beat: 0.42, wave: 'triangle', lead: [2, 5, 6], chords: [[62,65,69,72],[55,59,62,65],[60,64,67,71],[57,61,64,67]] },
+        { name: 'Rainy KL',      beat: 0.45, wave: 'sine',     lead: [1, 4],    chords: [[57,60,64,67],[53,57,60,64],[60,64,67,71],[55,59,62,64]] },
+        { name: 'Payday Groove', beat: 0.31, wave: 'triangle', lead: [2, 3, 6], chords: [[65,69,72,76],[64,67,71,74],[62,65,69,72],[60,64,67,71]] },
+        { name: 'Pasar Malam',   beat: 0.34, wave: 'square',   lead: [0, 3, 6], chords: [[57,60,64,69],[62,65,69,74],[55,59,62,67],[60,64,67,72]] },
+        { name: 'Overtime Dreams', beat: 0.48, wave: 'sine',   lead: [3],       chords: [[58,62,65,69],[57,60,64,67],[55,58,62,65],[53,57,60,64]] }
+      ];
+
       const AudioSys = {
         ctx: null, muted: false, bgmOn: true, next: 0, step: 0, lastHit: 0,
         init() {
@@ -530,19 +540,25 @@
           if (!c || c.state !== 'running' || !this.bgmOn || this.muted) return;
           if (this.next < c.currentTime) this.next = c.currentTime + 0.05;
           const night = gameMinutes >= 17 * 60 || gameMinutes < 6 * 60;
-          const chords = night
-            ? [[174.6, 220, 261.6, 329.6], [164.8, 196, 246.9, 293.7], [146.8, 174.6, 220, 261.6], [130.8, 164.8, 196, 246.9]]
-            : [[261.6, 329.6, 392, 493.9], [220, 261.6, 329.6, 392], [293.7, 349.2, 440, 523.3], [196, 246.9, 293.7, 349.2]];
-          const eighth = night ? 0.43 : 0.37;
+          if (this.track < 0 || this.step >= 320) this.nextSong();
+          const song = SONGS[this.track], eighth = song.beat * (night ? 1.12 : 1);
           while (this.next < c.currentTime + 0.3) {
-            const t = this.next, i = this.step % 8, ch = chords[Math.floor(this.step / 8) % 4];
+            const t = this.next, i = this.step % 8, ch = song.chords[Math.floor(this.step / 8) % 4].map(n => 440 * Math.pow(2, (n - 69 - (night ? 2 : 0)) / 12));
+            // melody: a gentle note picked from the current chord
+            if (song.lead.includes(i)) this.tone(ch[(this.step * 3 + Math.floor(this.step / 16)) % 4] * 2, 0.45, song.wave, 0.009, t, 0.02);
             if (i === 0 || i === 5) ch.forEach((f, n) => { this.tone(f, i ? 0.9 : 2.2, 'sine', 0.014, t + n * 0.018, 0.03); this.tone(f * 2.003, 0.6, 'sine', 0.003, t + n * 0.018); });
             if (i === 0 || i === 4) { this.tone(ch[0] / 2, 0.55, 'triangle', 0.035, t, 0.02); this.tone(70, 0.14, 'sine', 0.06, t); }
             if (i === 2 || i === 6) this.tone(190, 0.07, 'triangle', 0.022, t);
             this.tone(i % 2 ? 6200 : 7400, 0.025, 'square', 0.0016, t);
-            if (!night && i === 7) this.tone(ch[2] * 2, 0.4, 'sine', 0.01, t);
             this.next += eighth; this.step++;
           }
+        },
+        track: -1,
+        nextSong() {
+          let n;
+          do n = Math.floor(Math.random() * SONGS.length); while (n === this.track);
+          this.track = n; this.step = 0;
+          logEvent(`🎵 Now playing: ${SONGS[n].name}`, 'text-cyan-300');
         },
         toggleBgm() { this.bgmOn = !this.bgmOn; this.init(); return this.bgmOn; },
         seq(notes, gap, type, vol, dur = 0.12) { notes.forEach((f, i) => setTimeout(() => this.tone(f, dur, type, vol), i * gap)); },
@@ -2055,6 +2071,7 @@
         else totalTownExp += ROCKET_GOAL / 4;
       });
       document.getElementById('btnTier').addEventListener('click', addBuildingTier);
+      document.getElementById('btnSong').addEventListener('click', () => { AudioSys.init(); AudioSys.nextSong(); });
       document.getElementById('btnParcel').addEventListener('click', dropParcel);
       document.getElementById('btnClaim').addEventListener('click', () => {
         const w = workers.find(x => !parcel?.claimed.has(x.id)); if (w) handleChat(w.id, w.name, '!claim');
