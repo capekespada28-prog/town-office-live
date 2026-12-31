@@ -335,6 +335,7 @@
           <button id="btnCmdWork" class="bg-sky-600 hover:bg-sky-500 active:scale-95 text-white text-[10px] font-extrabold py-1.5 rounded-lg shadow transition">💻 !work</button>
           <button id="btnCmdCoffee" class="bg-amber-600 hover:bg-amber-500 active:scale-95 text-white text-[10px] font-extrabold py-1.5 rounded-lg shadow transition">☕ !coffee</button>
           <button id="btnDeptSwitch" class="bg-cyan-700 hover:bg-cyan-600 active:scale-95 text-white text-[10px] font-extrabold py-1.5 rounded-lg shadow transition">🏷️ !team</button>
+          <button id="btnTier" class="bg-amber-600 text-white text-[10px] font-extrabold py-1.5 rounded-lg">🏗️ +1 Building Tier</button>
           <button id="btnMeteor" class="bg-red-700 text-white text-[10px] font-extrabold py-1.5 rounded-lg">☄️ Meteor</button>
           <button id="btnDelay" class="bg-lime-800 text-white text-[10px] font-extrabold py-1.5 rounded-lg">🐢 Delay</button>
           <button id="btnAfk" class="bg-slate-700 text-white text-[10px] font-extrabold py-1.5 rounded-lg">🏠 Test AFK</button>
@@ -662,6 +663,7 @@
       }
 
       function endShift() {
+        shiftStar();
         const top = DEPTS.reduce((a, b) => shift.scores[a] >= shift.scores[b] ? a : b);
         const winner = shift.scores[top] > 0 ? top : null;
         shift = { scores: zeroScores(), endsAt: Date.now() + SHIFT_MS, boost: winner };
@@ -807,7 +809,7 @@
         });
       }
 
-      const ROCKET_GOAL = 8000, CITY_DONE = 13000;
+      const ROCKET_GOAL = 8000, CITY_DONE = 31000;
       let lastTip = 0, delay = null, meteor = null, shakeUntil = 0, ceoAt = 0, lastTotal = null, nextSetback = Date.now() + 7 * 60000;
       const meteorWait = () => (25 + Math.random() * 10) * 60000;
       let nextMeteor = Date.now() + meteorWait();
@@ -842,6 +844,7 @@
         meteor = null; shakeUntil = Date.now() + 800; AudioSys.tone(55, 0.8, 'sawtooth', 0.12);
         const b = TOWN_BUILDINGS.find(x => totalTownExp < x.doneExp);
         if (b) totalTownExp = Math.max(b.startExp, totalTownExp - 0.12 * (b.doneExp - b.startExp) / 4);
+        else if (totalTownExp < CITY_DONE) totalTownExp = Math.max(TIER4_EXP + (cityTier() - 4) * TIER_STEP, totalTownExp - 0.12 * TIER_STEP);
         else space.rocket = Math.max(0, space.rocket - 0.12 * ROCKET_GOAL / 4);
         lastTotal = totalTownExp;
         for (let i = 0; i < 40; i++) particles.push({ x: hitX() + (Math.random() - 0.5) * 60, y: hitY() + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 60, vy: -20 - Math.random() * 60, life: 1.4, size: 4 + Math.random() * 7, color: i % 3 ? '#64748b' : '#f97316' });
@@ -916,7 +919,56 @@
         ell(x, y, 15, 15, '#78350f', '#fde047');
       }
 
+      const CTA = ['❤️ Tap2 screen to charge 2× Energy for everyone!', '🏢 Type !work to spawn your character! Pick team: !tech !sales !design !hr',
+        '🙏 Like, Follow & Share TQ for supporting Town & Office 24Jam!', '☕ Use !coffee for 2× speed & !claim when mystery boxes drop!'];
+      const MILES = [1000, 5000, 10000, 25000];
+      let ctaIdx = 0, ctaAt = Date.now() + 20000, shiftEarn = {}, lastTier = null;
+      const earn = (id, n) => shiftEarn[id] = (shiftEarn[id] || 0) + n;
+      function visit(p) {
+        const d = new Date(), today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+        if (p.lastVisitDate === today) return;
+        const returning = !!p.lastVisitDate;
+        p.lastVisitDate = today; p.visitDays = (p.visitDays || 0) + 1;
+        if (returning) setTimeout(() => {
+          const w = spawnWorker(p, 'WORK');
+          awardExp(w, 200 / boostFor(w.dept), true);
+          showBanner(`🌟 Welcome back @${p.name}`, `Day ${p.visitDays} Streak! +200 EXP`, 'bg-indigo-600/95', 4000);
+          saveGame();
+        }, 0);
+      }
+      function shiftStar() {
+        const [id, amount] = Object.entries(shiftEarn).sort((a, b) => b[1] - a[1])[0] || [];
+        shiftEarn = {};
+        const p = playerDB[id];
+        if (!p) return;
+        const w = workers.find(x => x.id === id);
+        if (w) awardExp(w, 300 / boostFor(w.dept), true); else { p.exp += 300; p.total = totalOf(p) + 300; }
+        const card = document.getElementById('rankCard');
+        card.innerHTML = `<div class="text-center"><div class="text-[10px] font-black text-amber-300">🏅 EMPLOYEE OF THE SHIFT</div><div class="text-[16px] font-black">@${p.name}</div><div class="text-[10px] text-slate-300">${amount} EXP this round • +300 bonus</div></div>`;
+        card.classList.remove('hidden'); clearTimeout(rankTimer);
+        rankTimer = setTimeout(() => card.classList.add('hidden'), 5000);
+        news(`@${p.name} is Employee of the Shift!`);
+      }
+      function progressTick() {
+        const now = Date.now(), tier = cityTier();
+        if (lastTier !== null && tier > lastTier) {
+          showBanner(`🏙️ CITY TIER ${tier}/10!`, `${['Startup & Shoplot', 'Corporate & Tech Hub', 'Mega Metropolis'][era()]} Era`, 'bg-amber-600/95', 4500);
+          AudioSys.promote(); spawnConfetti(width / 2, height / 3, 50); news(`The city reached Tier ${tier}!`);
+        }
+        lastTier = tier;
+        Object.values(playerDB).forEach(p => {
+          const m = MILES.filter(v => totalOf(p) >= v).pop() || 0;
+          if (p.mile !== undefined && m > p.mile) {
+            spawnConfetti(width / 2, height / 2, 30); AudioSys.claim();
+            news(`🎉 @${p.name} passed ${m.toLocaleString()} EXP!`);
+          }
+          p.mile = Math.max(m, p.mile || 0);
+        });
+        if (now >= ctaAt) { ctaAt = now + 20000; elTicker.textContent = CTA[ctaIdx++ % CTA.length]; }
+      }
+
       function retentionTick() {
+        progressTick();
         endgameTick();
         if (Date.now() >= nextParcelAt) dropParcel();
         if (parcel && Date.now() >= parcel.endsAt) parcel = null;
@@ -933,6 +985,16 @@
         document.getElementById('shiftBar').innerHTML = DEPTS.map(d => `<div style="width:${total ? shift.scores[d] / total * 100 : 25}%;background:${DEPT_COLORS[d]};opacity:${total ? 1 : 0.35}"></div>`).join('');
       }
 
+      const TIER4_EXP = 13000, TIER_STEP = 3000;
+      const cityTier = () => totalTownExp < TIER4_EXP ? 0 : Math.min(10, 4 + Math.floor((totalTownExp - TIER4_EXP) / TIER_STEP));
+      const era = () => cityTier() >= 8 ? 2 : cityTier() >= 5 ? 1 : 0;
+      const grow = () => 1 + 0.08 * Math.max(0, cityTier() - 4);
+      const tierOf = b => getBuildingPhase(b) === 4 ? Math.max(4, cityTier()) : stageOf(b) + 1;
+      function addBuildingTier() {
+        const b = TOWN_BUILDINGS.find(x => totalTownExp < x.doneExp);
+        totalTownExp = b ? b.startExp + (getBuildingPhase(b) + 1) * (b.doneExp - b.startExp) / 4 : Math.min(CITY_DONE, TIER4_EXP + (cityTier() - 3) * TIER_STEP);
+        lastTotal = totalTownExp;
+      }
       function getBuildingPhase(b) {
         const ratio = Math.max(0, Math.min(1, (totalTownExp - b.startExp) / (b.doneExp - b.startExp)));
         if (ratio >= 1) return 4;
@@ -946,7 +1008,7 @@
         try {
           localStorage.setItem(SAVE_KEY, JSON.stringify({
             version: 3, companyLevel, companyExp, totalTownExp, deptScores, players: playerDB,
-            gameDay, gameMinutes, meteorIn: nextMeteor - Date.now(), space, shift: { scores: shift.scores, boost: shift.boost, left: shift.endsAt - Date.now() }, savedAt: Date.now()
+            tierV: 2, gameDay, gameMinutes, meteorIn: nextMeteor - Date.now(), space, shift: { scores: shift.scores, boost: shift.boost, left: shift.endsAt - Date.now() }, savedAt: Date.now()
           }));
           elSavedCount.textContent = Object.keys(playerDB).length;
           if (showStatus) elSaveTimestamp.textContent = `Saved ${new Date().toTimeString().slice(0, 8)}`;
@@ -961,6 +1023,7 @@
           companyLevel = data.companyLevel || 1;
           companyExp = data.companyExp || 0;
           totalTownExp = data.totalTownExp ?? companyExp;
+          if (!data.tierV) totalTownExp = Math.min(totalTownExp, 13000); // old 4/4 saves start at Tier 4
           gameDay = data.gameDay || 1;
           gameMinutes = data.gameMinutes ?? gameMinutes;
           if (data.meteorIn !== undefined) nextMeteor = Date.now() + Math.max(60000, data.meteorIn);
@@ -1089,7 +1152,7 @@
       function awardExp(w, amount, idle = false) {
         amount = Math.round(amount * boostFor(w.dept));
         const owner = playerDB[w.id]; if (owner) owner.total = totalOf(owner) + amount;
-        if (!idle) addShiftScore(w.dept, amount);
+        if (!idle) { addShiftScore(w.dept, amount); earn(w.id, amount); }
         w.exp += amount;
         const site = TOWN_BUILDINGS.find(b => totalTownExp < b.doneExp), who = playerDB[w.id];
         if (site && who) { who.contrib = who.contrib || {}; who.contrib[site.id] = (who.contrib[site.id] || 0) + amount; }
@@ -1141,7 +1204,7 @@
         const team = msg.match(/^!team(?:\s+(tech|sales|design|hr))?$/);
         if (team) msg = '!' + (team[1] || DEPTS[(DEPTS.indexOf(p.department) + 1) % 4].toLowerCase());
         if (msg.startsWith('!work')) { easeDelay(); if (Date.now() - lastTip > 20000) showTip(); }
-        if (msg.startsWith('!')) clockIn(p);
+        if (msg.startsWith('!')) { clockIn(p); visit(p); }
 
         if (wasVisitor) {
           showToast(`🪪 <b>@${p.name}</b> • ${p.occupation} (<span style="color:${DEPT_COLORS[p.department]}">${p.department}</span>)`, 'border-emerald-400');
@@ -1191,7 +1254,7 @@
         const likeExp = Math.round(count * 2 * boostFor(p.department));
         p.total = totalOf(p) + likeExp;
         p.exp += likeExp;
-        addShiftScore(p.department, likeExp);
+        addShiftScore(p.department, likeExp); earn(p.uniqueId, likeExp);
         totalTownExp += count * 0.6;
         deptScores[p.department] = (deptScores[p.department] || 0) + count;
         if (!charged()) {
@@ -1211,7 +1274,7 @@
         const w = spawnWorker(p, 'WORK');
         giftName = clean(giftName);
         const gLower = giftName.toLowerCase();
-        clockIn(p);
+        clockIn(p); visit(p);
         addShiftScore(p.department, Math.round(diamonds * 10 * boostFor(p.department)));
         const isRose = unit >= 1 && unit <= 9 && (!forceEvent || forceEvent === 'coffee');
         const level = isRose ? addRoses(qty) : 1;
@@ -1406,7 +1469,7 @@
         drawAct(w, x, Y, act);
         if (w.rankIdx === 4) txt('👑', x, Y - 21, 11);
         ctx.font = 'bold 8.5px Inter, sans-serif';
-        const tag = playerDB[w.id]?.moon ? `🌙 ${w.name}` : w.name, tw = ctx.measureText(tag).width + 10;
+        const me = playerDB[w.id], tag = `${me?.moon ? '🌙 ' : ''}${w.name}${me?.visitDays > 1 ? ` ⭐Day ${me.visitDays}` : ''}`, tw = ctx.measureText(tag).width + 10;
         roundRect(x - tw / 2, Y - 36, tw, 12, 4, 'rgba(15,23,42,.92)', DEPT_COLORS[w.dept] || r.badge, 1.3);
         txt(tag, x, Y - 27, 8.5);
         if (showExp && w.rankIdx < 4) { rect(x - 12, Y - 41, 24, 3, '#0f172a'); rect(x - 12, Y - 41, 24 * Math.min(1, w.exp / r.expMax), 3, r.badge); }
@@ -1421,6 +1484,13 @@
       }
 
       // ===== ART KIT =====
+      function interiorFloor(y) {
+        if (!era()) return;
+        const lux = era() === 2;
+        rect(10, y, width - 20, height - y - 10, lux ? '#f1f5f9' : '#a16207');
+        for (let i = 0; i < 12; i++) { const k = y + i * (height - y - 10) / 12; poly([[10, k], [width - 10, k + (lux ? 22 : 0)]], null, lux ? 'rgba(148,163,184,.35)' : 'rgba(69,26,3,.35)'); }
+        if (lux) { ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4; ctx.strokeRect(12, y + 2, width - 24, height - y - 14); }
+      }
       function limb(x1, y1, x2, y2, c = '#f1c27d', lw = 3) { ctx.lineCap = 'round'; poly([[x1, y1], [x2, y2]], null, c, lw); ctx.lineCap = 'butt'; }
       function drawAct(w, x, Y, act) {
         const t = performance.now() + w.bobPhase * 200, a = Math.sin(t / 170);
@@ -1486,6 +1556,7 @@
         sky(46); for (let i = 0; i < 12; i++) rect(i * width / 12, 22 + (i * 13) % 17, width / 15, 30, '#475569');
         for (let i = 0; i <= 6; i++) rect(i * (width - 3) / 6, 0, 3, 46, '#e2e8f0');
         palm(width - 18, height - 16, 0.9);
+        interiorFloor(46);
         roundRect(16, 54, width * 0.44, 72, 8, 'rgba(219, 234, 254, 0.88)', '#2563eb', 2);
         ctx.fillStyle = '#1e40af'; ctx.font = 'bold 8px Inter, sans-serif'; ctx.textAlign = 'left';
         ctx.fillText('📋 RECEPTION / AUTO-JOIN', 22, 66);
@@ -1544,6 +1615,10 @@
       function drawDesk(x, y, tier) {
         const exec = tier === 4, top = y + 5;
         drawBox3D(x - 31, top, 62, 11, 9, exec ? '#7c2d12' : '#b45309', exec ? '#431407' : '#78350f', '#1e293b');
+        if (era()) {
+          rect(x - 37, top - 4, 4, 20, era() === 2 ? '#fbbf24' : '#334155'); rect(x + 33, top - 4, 4, 20, era() === 2 ? '#fbbf24' : '#334155');
+          roundRect(x - 40, top - 26, 18, 13, 2, 'rgba(34,211,238,.4)', '#67e8f9', 1); rect(x - 37, top - 22, 12, 2, '#ecfeff');
+        }
         if (!tier) return;
         const hue = (performance.now() / 15) % 360;
         const screen = (dx, w) => { roundRect(x + dx, top - 11, w, 13, 2, '#0f172a', '#cbd5e1', 1); rect(x + dx + 2, top - 9, w - 4, 8, tier >= 3 ? `hsl(${hue + dx * 4},90%,60%)` : '#38bdf8'); };
@@ -1571,7 +1646,8 @@
       }
 
       function drawPantry() {
-        rect(0, 0, width, height, '#7c4a2d'); rect(10, 96, width - 20, height - 106, Textures.ceramic || '#e2e8f0');
+        rect(0, 0, width, height, '#7c4a2d'); rect(10, 96, width - 20, height - 106, Textures.ceramic || '#e2e8f0'); interiorFloor(96);
+        if (era()) { roundRect(width * 0.36 - 4, 66, 90, 46, 6, '#111827', '#fbbf24', 2); [0, 1, 2].forEach(i => ell(width * 0.36 + 14 + i * 27, 88, 8, 8, '#cbd5e1', '#475569')); txt('ESPRESSO BAR', width * 0.36 + 41, 76, 8, '#fde047'); }
         roundRect(16, 8, 104, 66, 4, '#14261f', '#a16207', 3); ['MENU', 'Kopi Ais', 'Teh Tarik', 'Matcha'].forEach((t, i) => txt(t, 68, 22 + i * 14, i ? 9 : 10, i ? '#f8fafc' : '#fde047'));
         roundRect(width - 56, 24, 42, 92, 5, '#e2e8f0', '#475569'); rect(width - 56, 58, 42, 2, '#475569'); rect(width - 50, 34, 3, 16, '#64748b');
         roundRect(width - 108, 40, 44, 66, 3, '#57534e'); for (let i = 0; i < 12; i++) rect(width - 104 + (i % 4) * 10, 45 + Math.floor(i / 4) * 20, 7, 13, ['#ef4444', '#facc15', '#22c55e'][i % 3]);
@@ -1592,7 +1668,7 @@
       }
 
       function drawBoardroom() {
-        rect(0, 0, width, height, '#1e293b'); rect(10, height * 0.28, width - 20, height * 0.72 - 10, Textures.walnut || '#3b2416');
+        rect(0, 0, width, height, '#1e293b'); rect(10, height * 0.28, width - 20, height * 0.72 - 10, Textures.walnut || '#3b2416'); interiorFloor(height * 0.28);
         const sx = width * 0.22, sw = width * 0.56, sh = height * 0.21;
         roundRect(sx, 46, sw, sh, 6, '#020617', '#94a3b8', 3); txt('⚔️ LIVE SHIFT BATTLE', width / 2, 60, 9, '#fde047');
         const max = Math.max(1, ...DEPTS.map(d => shift.scores[d]));
@@ -1610,6 +1686,7 @@
       }
 
       function shoplot(x, w, base, h, kind, stage, label, neon) {
+        h = Math.min(h * grow(), base - 66);
         const y = base - h, cx = x + w / 2;
         if (stage === 0) {
           rect(x + 8, base - 8, w - 16, 8, '#92400e');
@@ -1637,6 +1714,11 @@
           rect(x + 4, base - 34, 5, 34, '#f1f5f9'); rect(x + w - 9, base - 34, 5, 34, '#f1f5f9');
           if (kind === 'hq') { rect(cx - 1, y - 20, 2, 16, '#cbd5e1'); ell(cx, y - 20, 2.5, 2.5, '#ef4444'); }
           if (kind === 'hub') { for (let i = 0; i < 3; i++) poly([[x + 10 + i * 18, y - 5], [x + 16 + i * 18, y - 13], [x + 30 + i * 18, y - 13], [x + 24 + i * 18, y - 5]], '#1d4ed8', '#e2e8f0'); rect(x + w - 24, y + 8, 16, 10, '#e5e7eb'); ell(x + w - 16, y + 13, 3.5, 3.5, '#64748b'); }
+        }
+        if (stage >= 2 && era()) {
+          for (let j = y + 20; j < base - 44; j += 16) rect(x + 4, j, w - 8, 2, 'rgba(186,230,253,.8)');
+          for (let i = x + 6; i < x + w - 6; i += 14) ell(i, y - 7, 6, 5, '#22c55e');
+          if (era() === 2) { rect(x, y - 3, w, 3, '#fbbf24'); rect(x + 2, y, 3, h - 40, '#fbbf24'); rect(x + w - 5, y, 3, h - 40, '#fbbf24'); poly([[cx - 12, y - 6], [cx, y - 30], [cx + 12, y - 6]], '#fde68a', '#b45309'); }
         }
         sign(label, cx, y + 5, neon);
       }
@@ -1692,7 +1774,7 @@
       function isoLot(cx, cy, a, kind, stage, label, neon, badge) {
         isoBox(cx, cy + 5, a * 1.14, 5, '#64748b', '#475569', stage ? '#d6d3d1' : '#a16207');
         cy -= 2;
-        const s = a * 0.68, h = { hq: a * 1.5, cafe: a * 0.7, hub: a * 1.0, tower: a * 1.6 }[kind];
+        const s = a * 0.68, h = Math.min({ hq: a * 1.5, cafe: a * 0.7, hub: a * 1.0, tower: a * 1.6 }[kind] * grow(), cy - 58);
         ell(cx + s * 0.55, cy + 6, s, s * 0.33, 'rgba(0,0,0,.25)');
         if (stage === 0) {
           [[-s, 0], [0, s / 2]].forEach(([dx, dy]) => poly([[cx + dx, cy + dy], [cx + dx + s, cy + dy + s / 2 * (dx ? 1 : -1)], [cx + dx + s, cy + dy + s / 2 * (dx ? 1 : -1) - 11], [cx + dx, cy + dy - 11]], '#2563eb', '#facc15'));
@@ -1703,7 +1785,10 @@
           for (let j = 1; j <= 3; j++) poly([[cx - s, cy - h * j / 3], [cx, cy + s / 2 - h * j / 3], [cx + s, cy - h * j / 3]], null, '#b91c1c', 2.5);
         } else {
           const c = { hq: ['#1d4ed8', '#1e3a8a', '#93c5fd'], cafe: ['#b45309', '#78350f', '#fcd34d'], hub: ['#c2410c', '#9a3412', '#e7e5e4'], tower: ['#7c3aed', '#4c1d95', '#c4b5fd'] }[kind];
-          isoBox(cx, cy, s, h, ...c, kind === 'cafe' ? 1 : kind === 'hub' ? 3 : 5);
+          if (era()) c.splice(0, 2, '#0e7490', '#164e63');
+          isoBox(cx, cy, s, h, ...c, (kind === 'cafe' ? 1 : kind === 'hub' ? 3 : 5) + era() * 2);
+          if (era()) { [-0.5, 0, 0.5].forEach(k => ell(cx + k * s, cy - h - 3, 6, 5, '#22c55e')); poly([[cx - s, cy - h], [cx, cy - h + s / 2], [cx + s, cy - h]], null, neon, 3); }
+          if (era() === 2) { poly([[cx - s, cy], [cx - s, cy - h]], null, '#fbbf24', 3); poly([[cx + s, cy], [cx + s, cy - h]], null, '#fbbf24', 3); ell(cx, cy - h - 2, s * 0.35, s * 0.16, '#334155', '#fbbf24'); txt('H', cx, cy - h + 1, 8, '#fde047'); rect(cx - 1, cy - h - 22, 2, 18, '#fbbf24'); }
           if (stage === 2) { for (let j = 1; j < 4; j++) poly([[cx - s - 3, cy - h * j / 4], [cx, cy + s / 2 + 2 - h * j / 4], [cx + s + 3, cy - h * j / 4]], null, '#f59e0b', 2); [-s - 3, 0, s + 3].forEach(dx => rect(cx + dx, cy - h + (dx ? 0 : s / 2), 1.5, h, '#e5e7eb')); }
           else if (kind === 'hq') { ell(cx, cy - h, s * 0.45, s * 0.2, '#475569', '#fde047'); txt('H', cx, cy - h + 3, 9, '#fde047'); rect(cx + s * 0.55, cy - h - 18, 2, 18, '#e2e8f0'); ell(cx + s * 0.55 + 1, cy - h - 18, 2.5, 2.5, '#ef4444'); poly([[cx - s + 6, cy - 14], [cx - s * 0.5, cy - h + 14]], null, 'rgba(255,255,255,.55)', 3); }
           else if (kind === 'cafe') {
@@ -1730,9 +1815,19 @@
         [-1, 1].forEach(d => [-1, 1].forEach(e => { for (let i = 0; i < 4; i++) { const x = mx + d * (30 + i * 6), y = my + e * d * slope * (30 + i * 6); poly([[x, y - 13], [x, y + 13]], null, '#f8fafc', 3); } }));
         vehicles.slice(0, 4).forEach((v, i) => { const x = v.pos * width, y = my + (i % 2 ? 1 : -1) * slope * (x - mx) + 4; ell(x, y + 5, 12, 4, 'rgba(0,0,0,.3)'); roundRect(x - 10, y - 6, 20, 11, 4, v.color, '#0f172a'); rect(x - 4, y - 9, 9, 5, '#bae6fd'); });
         [[0.06, 0.34], [0.93, 0.32], [0.08, 0.83], [0.92, 0.83], [0.2, 0.22], [0.8, 0.21]].forEach(([x, y]) => palm(width * x, height * y));
-        isoLot(mx, height * 0.31, a, 'hq', 3, 'OFFICE HQ', '#38bdf8');
+        if (era() === 2) {
+          for (let i = 0; i < 9; i++) { rect(i * width / 9 + 4, height * 0.2 - (i * 29) % 40, 20, 40 + (i * 29) % 40, '#312e81'); rect(i * width / 9 + 12, height * 0.2 - (i * 29) % 40 + 6, 4, 4, '#fde047'); }
+          const ty = height * 0.43;
+          rect(0, ty, width, 5, '#cbd5e1'); for (let x = 20; x < width; x += 60) rect(x, ty, 5, 26, '#94a3b8');
+          const train = (performance.now() / 14) % (width + 120) - 100;
+          for (let i = 0; i < 3; i++) { roundRect(train + i * 32, ty - 15, 30, 15, 5, '#f8fafc', '#0369a1'); rect(train + i * 32 + 5, ty - 11, 20, 5, '#38bdf8'); }
+          ell(mx, my, 24, 12, '#38bdf8', '#fbbf24'); for (let i = -2; i <= 2; i++) ell(mx + i * 5, my - 12 - Math.abs(Math.sin(performance.now() / 300 + i)) * 10, 2, 3, '#e0f2fe');
+          [[0.06, 0.34], [0.93, 0.32], [0.08, 0.83], [0.92, 0.83]].forEach(([x, y]) => ell(width * x, height * y - 34, 18, 16, 'rgba(253,224,71,.35)'));
+        }
+        isoLot(mx, height * 0.31, a, 'hq', 3, `OFFICE HQ ${Math.max(1, cityTier())}/10`, '#38bdf8');
         [[width * 0.23, my, 'cafe', cafe, 'TOWN CAFÉ', '#fb923c'], [width * 0.75, my, 'hub', hub, 'TECH HUB', '#f472b6'], [mx, height * 0.83, 'tower', tower, 'SKYSCRAPER', '#c084fc']].forEach(([x, y, kind, b, label, neon]) =>
-          isoLot(x, y, a, kind, stageOf(b), `${label} ${stageOf(b) + 1}/4`, neon, getBuildingPhase(b) === 4 ? topName(b.id) : ''));
+          isoLot(x, y, a, kind, stageOf(b), `${label} ${tierOf(b)}/10`, neon, getBuildingPhase(b) === 4 ? topName(b.id) : ''));
+        if (era() === 2) poly([[width * 0.23, my - a * 0.6], [width * 0.75, my - a * 0.6]], null, 'rgba(251,191,36,.85)', 6);
         const sites = [[width * 0.23, my, cafe], [width * 0.75, my, hub], [mx, height * 0.83, tower]].filter(q => stageOf(q[2]) < 3);
         workers.slice(0, sites.length * 2).forEach((w, i) => { const [x, y] = sites[i >> 1]; w.act = i % 2 ? 'hammer' : 'dig'; drawChibi(w, x + (i % 2 ? 24 : -40), y + 2, false); });
         tint();
@@ -1871,7 +1966,7 @@
         const bPhase = getBuildingPhase(activeB);
         elMilestonePct.textContent = `${bPct}%`;
         elMilestoneBar.style.width = `${bPct}%`;
-        elMilestoneText.textContent = `${activeB.label} Phase ${Math.min(4, bPhase + 1)}/4`;
+        elMilestoneText.textContent = cityTier() ? `City Tier ${cityTier()}/10 • ${['Shoplot', 'Corporate', 'Metropolis'][era()]} Era` : `${activeB.label} Tier ${Math.min(4, bPhase + 1)}/10`;
 
         elEnergyBar.style.width = `${charged() ? (chargeUntil - Date.now()) / CHARGE_MS * 100 : Math.min(100, Math.round(energy))}%`;
         if (speedMult === 2) {
@@ -1959,6 +2054,7 @@
         if (totalTownExp < CITY_DONE) { totalTownExp = lastTotal = CITY_DONE; setScene('space'); }
         else totalTownExp += ROCKET_GOAL / 4;
       });
+      document.getElementById('btnTier').addEventListener('click', addBuildingTier);
       document.getElementById('btnParcel').addEventListener('click', dropParcel);
       document.getElementById('btnClaim').addEventListener('click', () => {
         const w = workers.find(x => !parcel?.claimed.has(x.id)); if (w) handleChat(w.id, w.name, '!claim');
@@ -1997,6 +2093,7 @@
         shift = { scores: zeroScores(), endsAt: Date.now() + SHIFT_MS, boost: null };
         document.getElementById('crisisPanel').classList.add('hidden');
         gameDay = 1; gameMinutes = 9 * 60; nextMeteor = Date.now() + meteorWait();
+        shiftEarn = {}; lastTier = null;
         space = { prestige: 0, rocket: 0, launch: 0 }; delay = meteor = lastTotal = null;
         playerDB = {}; workers = []; companyLevel = 1; companyExp = 0; totalTownExp = 0;
         deptScores = { TECH: 0, SALES: 0, DESIGN: 0, HR: 0 };
