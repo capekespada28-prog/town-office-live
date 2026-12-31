@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <link rel="icon" href="data:,">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Town & Office 24Jam — Construction & Occupation Edition</title>
@@ -87,6 +88,9 @@
     }
     .toast-pop { animation: toastPop 3.2s ease-in-out forwards; }
 
+    .rank-card { position:absolute; left:6%; right:6%; bottom:10px; z-index:45; pointer-events:none; }
+    @keyframes comboPop { 0%{transform:translate(-50%,0) scale(.4);opacity:0} 20%{transform:translate(-50%,0) scale(1.18);opacity:1} 80%{opacity:1} 100%{transform:translate(-50%,-16px) scale(1);opacity:0} }
+    .combo-pop { position:absolute; left:50%; top:36%; z-index:35; pointer-events:none; white-space:nowrap; font-weight:900; font-size:30px; color:#fde047; text-shadow:0 3px 0 #9a3412,0 0 18px #f97316; animation:comboPop 1.6s ease-out forwards; }
     ::-webkit-scrollbar { width: 6px; }
     ::-webkit-scrollbar-track { background: #0f172a; }
     ::-webkit-scrollbar-thumb { background: #334155; border-radius: 99px; }
@@ -156,6 +160,11 @@
           </div>
         </div>
 
+        <div class="mb-1">
+          <div class="flex justify-between text-[8px] font-bold text-slate-300"><span id="shiftLabel">⚔️ Shift Battle</span><span id="shiftTimer" class="mono text-amber-300">10:00</span></div>
+          <div id="shiftBar" class="flex w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"></div>
+        </div>
+
         <div class="space-y-1">
           <div class="flex items-center justify-between text-[8px] font-bold text-slate-300">
             <span>🏗️ <span id="milestoneText" class="text-amber-300">Café Phase 1/4</span></span>
@@ -192,7 +201,14 @@
           <div id="hofTopList" class="text-[7px] text-slate-200 leading-tight truncate">1. Loading...</div>
         </div>
 
-        <div id="eventAlertBanner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 w-[88%] bg-rose-600/95 border-2 border-yellow-300 text-white text-center px-3 py-1.5 rounded-xl shadow-2xl z-30 pointer-events-none">
+        <div id="crisisPanel" class="hidden absolute top-11 left-[4%] w-[92%] z-30 pointer-events-none bg-rose-950/95 border-2 border-rose-400 rounded-xl px-2 py-1 text-white">
+          <div class="flex justify-between text-[10px] font-black"><span>⏰ DEADLINE CRISIS</span><span id="crisisTime" class="mono">45s</span></div>
+          <div class="h-2 my-0.5 bg-slate-800 rounded-full overflow-hidden"><div id="crisisFill" class="h-full bg-gradient-to-r from-rose-500 to-yellow-300" style="width:0%"></div></div>
+          <div class="text-[8px] font-bold text-center">Type <b class="text-yellow-300">!work</b> or send a gift • <span id="crisisCount">0/0</span></div>
+        </div>
+        <div id="rankCard" class="rank-card hidden bg-slate-900/95 border-2 border-amber-400 rounded-2xl p-2.5 shadow-2xl text-white"></div>
+
+        <div id="eventAlertBanner" class="hidden absolute top-[92px] left-1/2 -translate-x-1/2 w-[88%] bg-rose-600/95 border-2 border-yellow-300 text-white text-center px-3 py-1.5 rounded-xl shadow-2xl z-30 pointer-events-none">
           <div id="eventAlertTitle" class="text-[11px] font-black tracking-wide uppercase">🚨 FIRE DRILL!</div>
           <div id="eventAlertSub" class="text-[8px] font-semibold">All staff evacuate!</div>
         </div>
@@ -310,6 +326,9 @@
           <button id="btnCmdWork" class="bg-sky-600 hover:bg-sky-500 active:scale-95 text-white text-[10px] font-extrabold py-1.5 rounded-lg shadow transition">💻 !work</button>
           <button id="btnCmdCoffee" class="bg-amber-600 hover:bg-amber-500 active:scale-95 text-white text-[10px] font-extrabold py-1.5 rounded-lg shadow transition">☕ !coffee</button>
           <button id="btnDeptSwitch" class="bg-cyan-700 hover:bg-cyan-600 active:scale-95 text-white text-[10px] font-extrabold py-1.5 rounded-lg shadow transition">🏷️ !dept</button>
+          <button id="btnCrisis" class="bg-rose-700 hover:bg-rose-600 text-white text-[10px] font-extrabold py-1.5 rounded-lg">⏰ Deadline Crisis</button>
+          <button id="btnEndShift" class="bg-indigo-700 hover:bg-indigo-600 text-white text-[10px] font-extrabold py-1.5 rounded-lg">⚔️ End Shift</button>
+          <button id="btnAddStreak" class="bg-teal-700 hover:bg-teal-600 text-white text-[10px] font-extrabold py-1.5 rounded-lg">🔥 +5m Streak</button>
         </div>
       </div>
 
@@ -383,7 +402,7 @@
 
       const TOWN_BUILDINGS = [
         { id: 'cafe',    label: '☕ Town Café',  startExp: 0,     doneExp: 2500,  top: '#d97706', front: '#9a3412' },
-        { id: 'gym',     label: '🏋️ City Gym',   startExp: 2500,  doneExp: 6500,  top: '#16a34a', front: '#14532d' },
+        { id: 'gym',     label: '🏢 Tech Hub',   startExp: 2500,  doneExp: 6500,  top: '#16a34a', front: '#14532d' },
         { id: 'tower',   label: '🏙️ Skyscraper', startExp: 6500,  doneExp: 13000, top: '#7c3aed', front: '#4c1d95' }
       ];
 
@@ -574,6 +593,143 @@
       const CEO_DESK = { nx: 0.74, ny: 0.22 };
       const LOBBY_SPOT = { nx: 0.16, ny: 0.23 };
 
+      // ===== RETENTION SYSTEMS =====
+      const SHIFT_MS = 10 * 60000, CRISIS_EVERY_MS = 15 * 60000, CRISIS_MS = 45000;
+      const IDLE_EXP = 8, IDLE_MS = 30000, AWAY_MS = 10 * 60000;
+      const zeroScores = () => ({ TECH: 0, SALES: 0, DESIGN: 0, HR: 0 });
+      let shift = { scores: zeroScores(), endsAt: Date.now() + SHIFT_MS, boost: null };
+      let crisis = null, nextCrisisAt = Date.now() + CRISIS_EVERY_MS, nextIdleAt = Date.now() + IDLE_MS;
+      let combo = { count: 0, until: 0 }, rankTimer = null;
+      const onFloor = new Set(), avatars = {};
+      const clean = t => String(t || '').replace(/[<>&"'`]/g, '');
+      const boostFor = dept => shift.boost === dept ? 1.5 : 1;
+
+      function touch(p) {
+        const now = Date.now();
+        if (!p.streakStart || now - (p.lastActive || 0) > AWAY_MS) p.streakStart = now;
+        p.lastActive = now;
+      }
+      function streakLabel(p) {
+        if (!p || !p.streakStart || Date.now() - p.lastActive > AWAY_MS) return '';
+        const m = (Date.now() - p.streakStart) / 60000;
+        return m >= 60 ? '1h+' : m >= 30 ? '30m' : m >= 15 ? '15m' : m >= 5 ? '5m' : '';
+      }
+      function clockIn(p) { touch(p); onFloor.add(p.uniqueId); }
+      function addShiftScore(dept, n) { shift.scores[dept] = (shift.scores[dept] || 0) + n; }
+
+      function idleTick() {
+        onFloor.forEach(id => {
+          const p = playerDB[id];
+          if (!p) return onFloor.delete(id);
+          const w = workers.find(x => x.id === id) || { id, name: p.name, occupation: p.occupation, rankIdx: p.rank, exp: p.exp, dept: p.department, nx: 0.5, ny: 0.5 };
+          awardExp(w, IDLE_EXP, true);
+        });
+      }
+
+      function endShift() {
+        const top = DEPTS.reduce((a, b) => shift.scores[a] >= shift.scores[b] ? a : b);
+        const winner = shift.scores[top] > 0 ? top : null;
+        shift = { scores: zeroScores(), endsAt: Date.now() + SHIFT_MS, boost: winner };
+        if (winner) {
+          AudioSys.promote(); spawnConfetti(width / 2, height / 3, 40);
+          showBanner(`🏆 ${winner} WINS THE SHIFT!`, '1.5× EXP and golden glow for the next shift', 'bg-amber-600/95', 4500);
+        }
+        saveGame();
+      }
+
+      function startCrisis() {
+        if (crisis) return;
+        const target = Math.max(3, Math.min(15, onFloor.size)) * 10;
+        crisis = { points: 0, target, endsAt: Date.now() + CRISIS_MS, last: {} };
+        nextCrisisAt = Date.now() + CRISIS_EVERY_MS;
+        document.getElementById('crisisPanel').classList.remove('hidden');
+        AudioSys.alarm(); drawCrisis();
+      }
+      function drawCrisis() {
+        document.getElementById('crisisFill').style.width = `${Math.min(100, crisis.points / crisis.target * 100)}%`;
+        document.getElementById('crisisCount').textContent = `${Math.min(crisis.points, crisis.target)}/${crisis.target}`;
+        document.getElementById('crisisTime').textContent = `${Math.max(0, Math.ceil((crisis.endsAt - Date.now()) / 1000))}s`;
+      }
+      function hitCrisis(id, points, isWork) {
+        if (!crisis) return;
+        if (isWork) {
+          if (Date.now() - (crisis.last[id] || 0) < 5000) return;
+          crisis.last[id] = Date.now();
+        }
+        crisis.points += points; drawCrisis();
+        if (crisis.points >= crisis.target) finishCrisis(true);
+      }
+      function finishCrisis(won) {
+        crisis = null;
+        document.getElementById('crisisPanel').classList.add('hidden');
+        if (won) {
+          companyExp += 600; totalTownExp += 600;
+          AudioSys.promote(); spawnConfetti(width / 2, height / 2, 60);
+          showBanner('✅ DEADLINE CRUSHED!', '+600 Town Construction EXP', 'bg-emerald-600/95', 4000);
+          saveGame();
+        } else showBanner('📉 DEADLINE MISSED', 'Rally the team next time!', 'bg-slate-700/95', 3000);
+      }
+
+      function showRankCard(p, w) {
+        const card = document.getElementById('rankCard');
+        const r = RANKS[w.rankIdx], next = RANKS[w.rankIdx + 1];
+        const pct = next ? Math.min(100, Math.round(w.exp / r.expMax * 100)) : 100;
+        const initial = Array.from(p.name)[0] || '?';
+        const url = String(avatars[p.uniqueId] || '');
+        const pic = /^https:\/\/[^"'<>\s]+$/.test(url) ? `<img src="${url}" referrerpolicy="no-referrer" onerror="this.remove()" class="absolute inset-0 w-full h-full object-cover">` : '';
+        card.innerHTML = `<div class="flex items-center gap-2">
+          <div class="relative w-11 h-11 shrink-0 rounded-full overflow-hidden flex items-center justify-center text-lg font-black text-slate-900" style="background:${DEPT_COLORS[w.dept]}">${initial}${pic}</div>
+          <div class="min-w-0 flex-1"><div class="text-[13px] font-black truncate">@${p.name}</div>
+          <div class="text-[9px] text-slate-300">${w.occupation} • ${w.dept}</div>
+          <div class="text-[10px] font-extrabold text-amber-300">${r.name}</div></div>
+          <div class="text-[10px] font-black text-orange-300">🔥 ${streakLabel(p) || 'New'}</div></div>
+          <div class="h-2 mt-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-emerald-400 to-amber-300" style="width:${pct}%"></div></div>
+          <div class="text-[8px] text-slate-300 mt-0.5 mono">${next ? `${Math.floor(w.exp)} / ${r.expMax} EXP → ${next.name}` : 'Top rank reached'}</div>`;
+        card.classList.remove('hidden');
+        clearTimeout(rankTimer);
+        rankTimer = setTimeout(() => card.classList.add('hidden'), 4000);
+      }
+
+      function addRoses(qty) {
+        const now = Date.now();
+        combo.count = (now < combo.until ? combo.count : 0) + qty;
+        combo.until = now + 10000;
+        const level = Math.min(4, combo.count);
+        if (level > 1) {
+          const el = document.createElement('div');
+          el.className = 'combo-pop';
+          el.textContent = level === 4 ? 'MAX OVERDRIVE' : `☕ ${level}× COMBO`;
+          if (level === 4) el.style.fontSize = '24px';
+          container.appendChild(el); setTimeout(() => el.remove(), 1600);
+          spawnConfetti(width / 2, height * 0.4, level * 18);
+          for (let i = 0; i < level * 2; i++) setTimeout(() => spawnFloatingIcon('☕'), i * 90);
+          [523, 659, 784, 1047].slice(0, level).forEach((f, i) => setTimeout(() => comboBeep(f), i * 80));
+        }
+        return level;
+      }
+      function comboBeep(freq) {
+        const c = AudioSys.ctx;
+        if (!c || AudioSys.muted) return;
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'square'; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.04, c.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.15);
+        o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.16);
+      }
+
+      function retentionTick() {
+        const now = Date.now();
+        if (now >= nextIdleAt) { nextIdleAt = now + IDLE_MS; idleTick(); }
+        if (now >= shift.endsAt) endShift();
+        if (now >= nextCrisisAt) { nextCrisisAt = now + CRISIS_EVERY_MS; if (onFloor.size) startCrisis(); }
+        if (crisis) { drawCrisis(); if (now >= crisis.endsAt) finishCrisis(false); }
+        const left = Math.max(0, Math.ceil((shift.endsAt - now) / 1000));
+        document.getElementById('shiftTimer').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+        document.getElementById('shiftLabel').textContent = `⚔️ Shift Battle${shift.boost ? ` • ✨ ${shift.boost} 1.5× EXP` : ''}`;
+        const total = DEPTS.reduce((n, d) => n + shift.scores[d], 0);
+        document.getElementById('shiftBar').innerHTML = DEPTS.map(d => `<div style="width:${total ? shift.scores[d] / total * 100 : 25}%;background:${DEPT_COLORS[d]};opacity:${total ? 1 : 0.35}"></div>`).join('');
+      }
+
       function getBuildingPhase(b) {
         const ratio = Math.max(0, Math.min(1, (totalTownExp - b.startExp) / (b.doneExp - b.startExp)));
         if (ratio >= 1) return 4;
@@ -586,7 +742,8 @@
       function saveGame(showStatus = false) {
         try {
           localStorage.setItem(SAVE_KEY, JSON.stringify({
-            version: 3, companyLevel, companyExp, totalTownExp, deptScores, players: playerDB, savedAt: Date.now()
+            version: 3, companyLevel, companyExp, totalTownExp, deptScores, players: playerDB,
+            shift: { scores: shift.scores, boost: shift.boost, left: shift.endsAt - Date.now() }, savedAt: Date.now()
           }));
           elSavedCount.textContent = Object.keys(playerDB).length;
           if (showStatus) elSaveTimestamp.textContent = `Saved ${new Date().toTimeString().slice(0, 8)}`;
@@ -603,6 +760,8 @@
           totalTownExp = data.totalTownExp ?? companyExp;
           deptScores = data.deptScores || { TECH: 0, SALES: 0, DESIGN: 0, HR: 0 };
           playerDB = data.players || {};
+          if (data.shift) shift = { scores: { ...zeroScores(), ...data.shift.scores }, boost: data.shift.boost, endsAt: Date.now() + Math.max(0, data.shift.left) };
+          Object.values(playerDB).forEach(p => { if (Date.now() - (p.lastActive || 0) < AWAY_MS) { onFloor.add(p.uniqueId); spawnWorker(p, 'WORK'); } });
           elSavedCount.textContent = Object.keys(playerDB).length;
           Object.values(playerDB)
             .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0))
@@ -676,7 +835,7 @@
         if (!playerDB[cleanId]) {
           playerDB[cleanId] = {
             uniqueId: cleanId,
-            name: String(name || cleanId).slice(0, 14),
+            name: clean(name || cleanId).slice(0, 14),
             occupation: OCCUPATIONS[Math.floor(Math.random() * OCCUPATIONS.length)],
             rank: 0, exp: 0, coins: 0,
             department: DEPTS[Math.floor(Math.random() * DEPTS.length)],
@@ -687,7 +846,7 @@
           if (!playerDB[cleanId].occupation) {
             playerDB[cleanId].occupation = OCCUPATIONS[Math.floor(Math.random() * OCCUPATIONS.length)];
           }
-          if (name) playerDB[cleanId].name = String(name).slice(0, 14);
+          if (name) playerDB[cleanId].name = clean(name).slice(0, 14);
           if (isPermanent) playerDB[cleanId].isPermanent = true;
         }
         return playerDB[cleanId];
@@ -697,7 +856,8 @@
         let w = workers.find(x => x.id === p.uniqueId);
         if (w) { w.name = p.name; w.occupation = p.occupation; w.rankIdx = p.rank; w.exp = p.exp; w.dept = p.department; return w; }
         if (workers.length >= 22) {
-          const idx = workers.findIndex(x => x.rankIdx < 4);
+          let idx = workers.findIndex(x => x.rankIdx < 4 && !onFloor.has(x.id));
+          if (idx < 0) idx = workers.findIndex(x => x.rankIdx < 4);
           if (idx >= 0) workers.splice(idx, 1);
         }
         const deskIdx = Math.floor(Math.random() * DESKS.length);
@@ -717,8 +877,12 @@
         return w;
       }
 
-      function awardExp(w, amount) {
+      function awardExp(w, amount, idle = false) {
+        amount = Math.round(amount * boostFor(w.dept));
+        if (!idle) addShiftScore(w.dept, amount);
         w.exp += amount;
+        const site = TOWN_BUILDINGS.find(b => totalTownExp < b.doneExp), who = playerDB[w.id];
+        if (site && who) { who.contrib = who.contrib || {}; who.contrib[site.id] = (who.contrib[site.id] || 0) + amount; }
         const townGain = amount * 0.25;
         companyExp += townGain;
         totalTownExp += townGain;
@@ -746,7 +910,9 @@
         return true;
       }
 
+      let vanAt = 0;
       function handleJoin(id, nickname) {
+        if (performance.now() - vanAt > 6000) vanAt = performance.now();
         const p = getOrCreatePlayer(id, nickname, false);
         const w = spawnWorker(p, 'QUEUE');
         w.speech = `${p.occupation} 👋`; w.speechTimer = 2.8;
@@ -755,11 +921,14 @@
       }
 
       function handleChat(id, nickname, text) {
+        const known = playerDB[String(id || nickname).toLowerCase()];
+        const wasVisitor = !known || !known.isPermanent;
         const p = getOrCreatePlayer(id, nickname, true);
-        const wasVisitor = !p.isPermanent;
         p.isPermanent = true;
+        touch(p);
         const w = spawnWorker(p, 'WALK_TO_DESK');
-        const msg = String(text || '').trim().toLowerCase();
+        const msg = clean(text).trim().toLowerCase();
+        if (msg.startsWith('!')) clockIn(p);
 
         if (wasVisitor) {
           showToast(`🪪 <b>@${p.name}</b> • ${p.occupation} (<span style="color:${DEPT_COLORS[p.department]}">${p.department}</span>)`, 'border-emerald-400');
@@ -777,6 +946,7 @@
           const d = w.rankIdx === 4 ? CEO_DESK : DESKS[w.deskIdx];
           w.tx = d.nx; w.ty = d.ny + 0.04;
           awardExp(w, 32);
+          hitCrisis(p.uniqueId, 10, true);
           w.speech = `${w.occupation} 💻`; w.speechTimer = 2.5;
           AudioSys.click();
         } else if (msg.startsWith('!coffee')) {
@@ -785,9 +955,7 @@
           w.speech = 'Kopi break! ☕'; w.speechTimer = 2.5;
           AudioSys.coffee();
         } else if (msg.startsWith('!rank')) {
-          const r = RANKS[w.rankIdx];
-          const pct = Math.min(100, Math.round((w.exp / r.expMax) * 100));
-          showToast(`🪪 <b>@${p.name}</b> • ${w.occupation} • ${r.name} (${pct}%)`, 'border-amber-400');
+          showRankCard(p, w);
           w.speech = `${w.occupation}`; w.speechTimer = 2.5;
           AudioSys.click();
         } else if (msg) {
@@ -799,7 +967,10 @@
 
       function handleLike(id, nickname, count = 1) {
         const p = getOrCreatePlayer(id, nickname, false);
-        p.exp += count * 2;
+        touch(p);
+        const likeExp = Math.round(count * 2 * boostFor(p.department));
+        p.exp += likeExp;
+        addShiftScore(p.department, likeExp);
         totalTownExp += count * 0.6;
         deptScores[p.department] = (deptScores[p.department] || 0) + count;
         energy = Math.min(100, energy + Math.min(30, count * 2));
@@ -809,11 +980,16 @@
         AudioSys.click();
       }
 
-      function handleGift(id, nickname, giftName = 'Gift', diamonds = 1, forceEvent = null) {
+      function handleGift(id, nickname, giftName = 'Gift', diamonds = 1, forceEvent = null, unit = diamonds, qty = 1) {
         const p = getOrCreatePlayer(id, nickname, true);
         p.isPermanent = true; p.coins = (p.coins || 0) + diamonds;
         const w = spawnWorker(p, 'WORK');
+        giftName = clean(giftName);
         const gLower = giftName.toLowerCase();
+        clockIn(p);
+        addShiftScore(p.department, Math.round(diamonds * 10 * boostFor(p.department)));
+        const isRose = unit >= 1 && unit <= 9 && (!forceEvent || forceEvent === 'coffee');
+        const level = isRose ? addRoses(qty) : 1;
 
         if (forceEvent === 'ceo' || diamonds >= 100 || gLower.includes('crown') || gLower.includes('lion')) {
           Object.values(playerDB).forEach(pl => { if (pl.rank === 4 && pl.uniqueId !== p.uniqueId) pl.rank = 3; });
@@ -835,9 +1011,12 @@
           promoteWorker(w);
           showBanner(`🌹 @${p.name} PROMOTED!`, `${w.occupation} → ${RANKS[w.rankIdx].name}`, 'bg-emerald-600/95', 3000);
         } else {
-          coffeeRushTimer = 15; energy = 100; awardExp(w, 85); totalTownExp += 40; AudioSys.coffee();
+          coffeeRushTimer = 15; energy = 100; awardExp(w, 85 * level); totalTownExp += 40; AudioSys.coffee();
           showBanner('☕ COFFEE RUSH (2× SPEED)!', `Thanks @${p.name} (${w.occupation})`, 'bg-orange-600/95', 3200);
         }
+        // bulk Roses (10+ coins) still promote above, and earn combo EXP too
+        if (isRose && diamonds >= 10) { coffeeRushTimer = 15; energy = 100; awardExp(w, 85 * level); }
+        hitCrisis(p.uniqueId, 10 + Math.min(diamonds, 100), false);
         saveGame(true);
       }
 
@@ -873,13 +1052,15 @@
               const d = pkt.data || pkt;
               const uid = d.uniqueId || d.userId || d.username || d.nickname;
               const nick = d.nickname || d.uniqueId || d.username || 'Viewer';
+              const pic = d.profilePictureUrl || d.user?.profilePictureUrl;
+              if (pic) avatars[String(uid || nick).toLowerCase()] = pic;
               if (ev === 'member' || ev === 'join') handleJoin(uid, nick);
               else if (ev === 'chat' || ev === 'comment') handleChat(uid, nick, d.comment || d.message || d.text || '');
               else if (ev === 'like') handleLike(uid, nick, Number(d.likeCount || d.count || 1));
               else if (ev === 'gift') {
                 if (d.giftType === 1 && d.repeatEnd === false) return;
                 const qty = Number(d.repeatCount || d.count || 1);
-                handleGift(uid, nick, d.giftName || d.name || 'Gift', Number(d.diamondCount || d.coins || 1) * qty);
+                handleGift(uid, nick, d.giftName || d.name || 'Gift', Number(d.diamondCount || d.coins || 1) * qty, null, Number(d.diamondCount || d.coins || 1), qty);
               }
             } catch (e) {}
           };
@@ -977,52 +1158,76 @@
       }
 
       function drawChibi(w, x, y, showExp = true) {
-        const bob = Math.sin(w.bobPhase) * 1.6;
-        const r = RANKS[w.rankIdx] || RANKS[0];
-        ctx.fillStyle = 'rgba(0,0,0,0.32)';
-        ctx.beginPath(); ctx.ellipse(x, y + 12, 9.5, 4, 0, 0, Math.PI * 2); ctx.fill();
-
-        const grad = ctx.createLinearGradient(x - 7, y - 3, x + 7, y + 10);
-        grad.addColorStop(0, r.suit); grad.addColorStop(1, r.shade);
-        roundRect(x - 7.5, y - 3 + bob, 15, 13.5, 5, grad, '#0f172a', 1.3);
-
-        ctx.beginPath(); ctx.arc(x, y - 10 + bob, 8, 0, Math.PI * 2);
-        ctx.fillStyle = w.skin; ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4; ctx.stroke();
-
-        ctx.fillStyle = '#1e293b';
-        ctx.beginPath(); ctx.arc(x, y - 12 + bob, 7.6, Math.PI, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(x - 3.2, y - 10.5 + bob, 2, 2.4); ctx.fillRect(x + 1.4, y - 10.5 + bob, 2, 2.4);
-
-        if (w.rankIdx === 4) {
-          ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText('👑', x, y - 20 + bob);
-        }
-
+        const bob = Math.sin(w.bobPhase) * 1.6, r = RANKS[w.rankIdx] || RANKS[0], Y = y + bob;
+        const worker = crisis || fireDrillTimer > 0;
+        ell(x, y + 14, 11, 4, 'rgba(0,0,0,.28)');
+        if (shift.boost === w.dept) ell(x, Y - 4, 17, 22, 'rgba(253,224,71,.38)');
+        const step = Math.sin(w.bobPhase * 2) * 1.5;
+        rect(x - 5, y + 7, 4, 7 + step, '#334155'); rect(x + 1, y + 7, 4, 7 - step, '#334155');
+        const body = { TECH: '#0891b2', SALES: '#1e3a8a', DESIGN: '#db2777', HR: '#059669' }[w.dept] || r.suit;
+        roundRect(x - 8, Y - 3, 16, 13, 6, body, '#0f172a', 1.2);
+        if (w.dept === 'TECH') { roundRect(x - 7, Y - 5, 14, 5, 3, '#155e75'); poly([[x - 3, Y - 1], [x, Y + 6], [x + 3, Y - 1]], null, '#fde047'); rect(x - 2, Y + 5, 4, 4, '#fff'); }
+        else if (w.dept === 'SALES') { poly([[x - 4, Y - 2], [x, Y + 6], [x + 4, Y - 2]], '#f8fafc'); rect(x - 1, Y - 1, 2, 7, '#dc2626'); }
+        else poly([[x - 4, Y - 3], [x, Y + 2], [x + 4, Y - 3]], '#fef3c7');
+        if (worker) { rect(x - 7, Y, 4, 9, '#f97316'); rect(x + 3, Y, 4, 9, '#f97316'); rect(x - 7, Y + 5, 14, 2, '#fef08a'); }
+        ell(x, Y - 11, 9, 9, w.skin, '#0f172a');
+        ctx.beginPath(); ctx.arc(x, Y - 12, 9, Math.PI, 0); ctx.quadraticCurveTo(x + 2, Y - 15, x - 9, Y - 10); ctx.fillStyle = worker ? '#facc15' : '#27160f'; ctx.fill();
+        if (worker) rect(x - 11, Y - 13, 22, 2.5, '#eab308');
+        ell(x - 3.2, Y - 9.5, 1.5, 2, '#0f172a'); ell(x + 3.2, Y - 9.5, 1.5, 2, '#0f172a');
+        ell(x - 5.5, Y - 6.5, 1.8, 1, '#fb7185'); ell(x + 5.5, Y - 6.5, 1.8, 1, '#fb7185');
+        ctx.beginPath(); ctx.arc(x, Y - 7, 2, 0.2, 2.9); ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 1; ctx.stroke();
+        if (w.rankIdx === 4) txt('👑', x, Y - 21, 11);
         ctx.font = 'bold 8.5px Inter, sans-serif';
         const tw = ctx.measureText(w.name).width + 10;
-        roundRect(x - tw / 2, y - 34 + bob, tw, 12, 4, 'rgba(15,23,42,0.92)', DEPT_COLORS[w.dept] || r.badge, 1.3);
-        ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'center';
-        ctx.fillText(w.name, x, y - 25 + bob);
-
-        if (showExp && w.rankIdx < 4) {
-          const bw = 24, pct = Math.min(1, w.exp / r.expMax);
-          ctx.fillStyle = 'rgba(15,23,42,0.85)'; ctx.fillRect(x - bw / 2, y - 39 + bob, bw, 3.2);
-          ctx.fillStyle = r.badge; ctx.fillRect(x - bw / 2, y - 39 + bob, bw * pct, 3.2);
-        }
-
+        roundRect(x - tw / 2, Y - 36, tw, 12, 4, 'rgba(15,23,42,.92)', DEPT_COLORS[w.dept] || r.badge, 1.3);
+        txt(w.name, x, Y - 27, 8.5);
+        if (showExp && w.rankIdx < 4) { rect(x - 12, Y - 41, 24, 3, '#0f172a'); rect(x - 12, Y - 41, 24 * Math.min(1, w.exp / r.expMax), 3, r.badge); }
+        const streak = streakLabel(playerDB[w.id]);
+        if (streak) { roundRect(x - 14, Y - 53, 28, 11, 5, '#c2410c', '#fde047', 1); txt(`🔥${streak}`, x, Y - 45, 7.5); }
         if (w.speech) {
           ctx.font = 'bold 8.5px Inter, sans-serif';
-          const sw = ctx.measureText(w.speech).width + 10;
-          roundRect(x - sw / 2, y - 55 + bob, sw, 14, 5, '#ffffff', '#334155', 1.2);
-          ctx.fillStyle = '#0f172a'; ctx.fillText(w.speech, x, y - 45 + bob);
+          const sw = ctx.measureText(w.speech).width + 10, sy = Y - (streak ? 69 : 57);
+          roundRect(x - sw / 2, sy, sw, 14, 5, '#fff', '#334155', 1.2);
+          txt(w.speech, x, sy + 10, 8.5, '#0f172a');
         }
       }
+
+      // ===== ART KIT =====
+      function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
+      function ell(x, y, rx, ry, c, line) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill(); if (line) { ctx.strokeStyle = line; ctx.lineWidth = 1.2; ctx.stroke(); } }
+      function poly(pts, fill, line, lw = 1) { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(...q) : ctx.moveTo(...q)); if (fill) { ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); } if (line) { ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.stroke(); } }
+      function txt(t, x, y, size = 8, color = '#f8fafc') { ctx.font = `bold ${size}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = color; ctx.fillText(t, x, y); }
+      function sign(t, x, y, color) { ctx.font = 'bold 8px Inter, sans-serif'; const w = ctx.measureText(t).width + 12; ctx.shadowColor = color; ctx.shadowBlur = isNight() ? 12 : 0; roundRect(x - w / 2, y, w, 13, 4, '#0f172a', color, 1.5); txt(t, x, y + 9.5, 8, color); ctx.shadowBlur = 0; }
+      const isNight = () => gameMinutes >= 20 * 60 || gameMinutes < 6 * 60;
+      function sky(h) {
+        const hr = gameMinutes / 60;
+        const c = isNight() ? ['#020617', '#312e81'] : hr >= 17 ? ['#6d28d9', '#fb923c'] : hr >= 12 ? ['#0369a1', '#fde68a'] : ['#38bdf8', '#ecfeff'];
+        const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, c[0]); g.addColorStop(1, c[1]);
+        rect(0, 0, width, h, g);
+        if (isNight()) for (let i = 0; i < 28; i++) rect((i * 79) % width, (i * 37) % (h * 0.6), 1.5, 1.5, '#e0e7ff');
+        else ell(width * 0.5, hr >= 17 ? h * 0.55 : 62, 14, 14, hr >= 17 ? '#fdba74' : '#fef08a');
+      }
+      function tint() { const hr = gameMinutes / 60; if (isNight()) rect(0, 0, width, height, 'rgba(15,23,60,.42)'); else if (hr >= 17) rect(0, 0, width, height, 'rgba(249,115,22,.14)'); }
+      function palm(x, y, s = 1) {
+        ell(x + 6 * s, y, 11 * s, 3.5 * s, 'rgba(0,0,0,.25)');
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 6 * s, y - 16 * s, x + 2 * s, y - 32 * s); ctx.strokeStyle = '#92400e'; ctx.lineWidth = 3.5 * s; ctx.stroke();
+        const sway = Math.sin(performance.now() * 0.001 + x) * 2;
+        [[-17, 4], [-12, -9], [2, -13], [14, -7], [17, 6]].forEach(([dx, dy]) => { ctx.beginPath(); ctx.moveTo(x + 2 * s, y - 32 * s); ctx.quadraticCurveTo(x + dx * s * 0.6 + sway, y + (-42 + dy) * s, x + dx * s + sway, y + (-30 + dy) * s); ctx.strokeStyle = '#15803d'; ctx.lineWidth = 3.5 * s; ctx.stroke(); });
+      }
+      function topName(id) {
+        const best = Object.values(playerDB).filter(p => p.contrib?.[id]).sort((a, b) => b.contrib[id] - a.contrib[id])[0];
+        return best ? `⭐ @${best.name}` : '✅ Complete';
+      }
+      const stageOf = b => [0, 1, 2, 2, 3][getBuildingPhase(b)];
 
       function drawOffice() {
         ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, width, height);
         ctx.fillStyle = Textures.oak || '#c8a97e'; ctx.fillRect(10, 46, width - 20, height - 56);
 
+        // office window wall
+        sky(46); for (let i = 0; i < 12; i++) rect(i * width / 12, 22 + (i * 13) % 17, width / 15, 30, '#475569');
+        for (let i = 0; i <= 6; i++) rect(i * (width - 3) / 6, 0, 3, 46, '#e2e8f0');
+        palm(width - 18, height - 16, 0.9);
         roundRect(16, 54, width * 0.44, 72, 8, 'rgba(219, 234, 254, 0.88)', '#2563eb', 2);
         ctx.fillStyle = '#1e40af'; ctx.font = 'bold 8px Inter, sans-serif'; ctx.textAlign = 'left';
         ctx.fillText('📋 RECEPTION / AUTO-JOIN', 22, 66);
@@ -1066,6 +1271,8 @@
       function drawPantry() {
         ctx.fillStyle = '#3f2e21'; ctx.fillRect(0, 0, width, height);
         ctx.fillStyle = Textures.ceramic || '#e2e8f0'; ctx.fillRect(10, 48, width - 20, height - 60);
+        sky(46); for (let i = 0; i <= 4; i++) rect(i * (width - 3) / 4, 0, 3, 46, '#fef3c7');
+        for (let i = 0; i < 3; i++) { const x = width * (0.25 + i * 0.25); rect(x, 46, 1.5, 12, '#1f2937'); ell(x + 1, 60, 8, 5, '#f59e0b'); }
         drawBox3D(24, 72, width - 48, 30, 18, '#64748b', '#334155', '#1e293b');
         drawBox3D(width * 0.34, 58, 66, 26, 14, '#e2e8f0', '#94a3b8', '#475569');
         drawPlant(32, height * 0.85, 1.1);
@@ -1090,56 +1297,136 @@
         execs.forEach((w, i) => { if (seats[i]) drawChibi(w, seats[i].x, seats[i].y, false); });
       }
 
+      function shoplot(x, w, base, h, kind, stage, label, neon) {
+        const y = base - h, cx = x + w / 2;
+        if (stage === 0) {
+          rect(x + 8, base - 8, w - 16, 8, '#92400e');
+          for (let i = x + 3; i < x + w - 6; i += 12) { rect(i, base - 26, 11, 26, '#2563eb'); rect(i, base - 26, 11, 5, '#facc15'); }
+          rect(cx - 12, base - 44, 24, 14, '#f59e0b'); poly([[cx + 8, base - 40], [cx + 24, base - 62], [cx + 34, base - 38]], null, '#f59e0b', 4);
+        } else if (stage === 1) {
+          rect(cx - 9, y + 12, 18, h - 12, '#9ca3af');
+          for (let i = 0; i <= 2; i++) rect(x + 7 + i * (w - 17) / 2, y, 3, h, '#b91c1c');
+          for (let j = y; j < base; j += h / 3) rect(x + 7, j, w - 14, 3, '#b91c1c');
+        } else {
+          rect(x + 3, y, w - 6, h, { hq: '#1e3a5f', cafe: '#a16207', hub: '#b45309' }[kind]);
+          rect(x, y - 5, w, 6, '#e2e8f0');
+          for (let row = 0; row < 2; row++) for (let i = 0; i < 3; i++) {
+            const wx = x + 10 + i * (w - 20) / 3, wy = y + 22 + row * (h - 66) / 2;
+            rect(wx, wy, (w - 20) / 3 - 4, (h - 66) / 2 - 5, isNight() ? '#fde68a' : '#7dd3fc');
+            poly([[wx + 2, wy + 12], [wx + 10, wy + 2]], null, 'rgba(255,255,255,.7)', 2);
+          }
+          if (stage === 2) { for (let i = x + 4; i <= x + w - 4; i += (w - 8) / 3) rect(i, y, 1.5, h, '#e5e7eb'); for (let j = y + 14; j < base; j += 24) rect(x + 3, j, w - 6, 2, '#d97706'); }
+        }
+        if (stage >= 2) {
+          rect(x + 3, base - 36, w - 6, 36, 'rgba(15,23,42,.65)');
+          rect(x + 12, base - 28, w - 24, 28, isNight() ? '#fbbf24' : '#bae6fd');
+          if (kind === 'cafe') for (let i = 0; i < 8; i++) { const ax = x + 2 + i * (w - 4) / 8, c = i % 2 ? '#fff7ed' : '#dc2626'; rect(ax, base - 40, (w - 4) / 8, 10, c); ell(ax + (w - 4) / 16, base - 30, (w - 4) / 16, 4, c); }
+          else rect(x, base - 40, w, 7, '#cbd5e1');
+          rect(x + 4, base - 34, 5, 34, '#f1f5f9'); rect(x + w - 9, base - 34, 5, 34, '#f1f5f9');
+          if (kind === 'hq') { rect(cx - 1, y - 20, 2, 16, '#cbd5e1'); ell(cx, y - 20, 2.5, 2.5, '#ef4444'); }
+          if (kind === 'hub') { for (let i = 0; i < 3; i++) poly([[x + 10 + i * 18, y - 5], [x + 16 + i * 18, y - 13], [x + 30 + i * 18, y - 13], [x + 24 + i * 18, y - 5]], '#1d4ed8', '#e2e8f0'); rect(x + w - 24, y + 8, 16, 10, '#e5e7eb'); ell(x + w - 16, y + 13, 3.5, 3.5, '#64748b'); }
+        }
+        sign(label, cx, y + 5, neon);
+      }
+
       function drawStreet() {
-        const hr = gameMinutes / 60;
-        const sky = ctx.createLinearGradient(0, 0, 0, height * 0.54);
-        if (hr >= 17 && hr < 20) { sky.addColorStop(0, '#4c1d95'); sky.addColorStop(1, '#f97316'); }
-        else if (hr >= 20 || hr < 6) { sky.addColorStop(0, '#020617'); sky.addColorStop(1, '#1e293b'); }
-        else { sky.addColorStop(0, '#0284c7'); sky.addColorStop(1, '#bae6fd'); }
-        ctx.fillStyle = sky; ctx.fillRect(0, 0, width, height * 0.54);
-
-        const cafePhase = getBuildingPhase(TOWN_BUILDINGS[0]);
-        drawConstructionPlot(14, height * 0.24, 134, height * 0.30, cafePhase, '#d97706', '#9a3412', '☕ KOPI CAFÉ');
-
-        const towerPhase = getBuildingPhase(TOWN_BUILDINGS[2]);
-        drawConstructionPlot(width - 148, height * 0.16, 134, height * 0.38, towerPhase, '#7c3aed', '#4c1d95', '🏙️ HQ TOWER');
-
-        ctx.fillStyle = '#94a3b8'; ctx.fillRect(0, height * 0.54, width, 16);
-        ctx.fillStyle = Textures.asphalt || '#334155'; ctx.fillRect(0, height * 0.54 + 16, width, height * 0.46);
-        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3; ctx.setLineDash([16, 12]);
-        ctx.beginPath(); ctx.moveTo(0, height * 0.77); ctx.lineTo(width, height * 0.77); ctx.stroke();
-        ctx.setLineDash([]);
-
+        const base = height * 0.66, w = width / 3, cafe = TOWN_BUILDINGS[0], hub = TOWN_BUILDINGS[1], tower = TOWN_BUILDINGS[2];
+        sky(base);
+        for (let i = 0; i < 9; i++) rect(i * width / 9, base - 150 - (i * 47) % 70, width / 11, 220, isNight() ? '#1e1b4b' : 'rgba(71,85,105,.35)');
+        const th = 40 + getBuildingPhase(tower) * 30;
+        rect(width * 0.57, base - 150 - th, 34, th + 40, '#6d28d9'); if (getBuildingPhase(tower) < 4) poly([[width * 0.57, base - 150 - th], [width * 0.57 + 56, base - 164 - th]], null, '#facc15', 3);
+        shoplot(2, w - 3, base, Math.min(190, height * 0.38), 'hq', 3, 'OFFICE HQ', '#38bdf8');
+        shoplot(w + 1, w - 3, base, Math.min(140, height * 0.28), 'cafe', stageOf(cafe), 'TOWN CAFÉ', '#fb923c');
+        shoplot(w * 2 + 1, w - 3, base, Math.min(160, height * 0.32), 'hub', stageOf(hub), 'COWORKING HUB', '#f472b6');
+        [[cafe, w * 1.5, 0.28], [hub, w * 2.5, 0.32]].forEach(([b, x, k]) => { if (getBuildingPhase(b) === 4) sign(topName(b.id), x, base - Math.min(160, height * k) - 30, '#fde047'); });
+        rect(0, base, width, 34, '#cbd5e1'); for (let i = 0; i < width; i += 24) rect(i, base, 1, 34, '#94a3b8');
+        rect(0, base + 34, width, height, '#334155');
+        for (let i = 0; i < width; i += 34) rect(i, base + (height - base) * 0.58, 18, 3, '#facc15');
+        for (let i = 0; i < 5; i++) rect(width * 0.4 + i * 14, base + 38, 8, height - base - 38, 'rgba(248,250,252,.55)');
+        tint();
+        [w, w * 2].forEach(x => {
+          rect(x - 1.5, base - 62, 3, 80, '#1f2937'); ell(x, base - 63, 6, 3.5, '#fef9c3');
+          if (isNight()) poly([[x, base - 62], [x - 30, base + 30], [x + 30, base + 30]], 'rgba(254,240,138,.2)');
+        });
+        workers.slice(-4).forEach((wk, i) => drawChibi(wk, width * (0.14 + i * 0.23), base + 14, false));
+        if (stageOf(cafe) < 3) [w + 10, w * 2 - 12].forEach(x => { poly([[x - 6, base + 32], [x, base + 14], [x + 6, base + 32]], '#f97316'); rect(x - 3, base + 23, 6, 3, '#fff'); });
         vehicles.forEach((v, i) => {
-          const vx = ((v.pos * width) % (width + 90)) - 45;
-          const vy = height * (i % 2 === 0 ? 0.64 : 0.80);
-          roundRect(vx, vy, v.type === 'scooter' ? 24 : 44, 18, 6, v.color, '#0f172a', 1.4);
+          const x = ((v.pos * width) % (width + 90)) - 45, y = base + (height - base) * (i % 2 ? 0.78 : 0.42);
+          if (v.type === 'scooter') { rect(x, y, 24, 6, '#111827'); roundRect(x - 2, y - 12, 12, 11, 2, '#16a34a'); ell(x + 17, y - 10, 5, 5, '#facc15'); rect(x + 13, y - 6, 8, 8, '#1e293b'); }
+          else { roundRect(x, y - 6, 44, 14, 5, v.color, '#0f172a'); roundRect(x + 9, y - 15, 24, 11, 5, '#bae6fd', '#0f172a'); }
+          ell(x + 4, y + 9, 4.5, 4.5, '#020617'); ell(x + (v.type === 'scooter' ? 21 : 38), y + 9, 4.5, 4.5, '#020617');
+        });
+        const t = (performance.now() - vanAt) / 6000;
+        if (vanAt && t < 1) {
+          const x = t < 0.35 ? -90 + (width * 0.4 + 90) * t / 0.35 : t < 0.7 ? width * 0.4 : width * 0.4 + width * 0.7 * (t - 0.7) / 0.3, y = base + 30;
+          roundRect(x, y, 80, 30, 8, '#f8fafc', '#0f172a'); for (let i = 0; i < 4; i++) rect(x + 6 + i * 18, y + 5, 14, 10, '#38bdf8'); rect(x, y + 20, 80, 4, '#0ea5e9'); ell(x + 16, y + 30, 6, 6, '#020617'); ell(x + 64, y + 30, 6, 6, '#020617'); txt('SHUTTLE', x + 40, y + 29, 7, '#0f172a');
+        }
+      }
+
+      function isoBox(cx, cy, a, h, left, right, top, floors = 0) {
+        const L = [cx - a, cy], B = [cx, cy + a / 2], R = [cx + a, cy], up = q => [q[0], q[1] - h];
+        poly([L, B, up(B), up(L)], left); poly([B, R, up(R), up(B)], right);
+        poly([up(L), up([cx, cy - a / 2]), up(R), up(B)], top, 'rgba(255,255,255,.5)');
+        for (let f = 0; f < floors; f++) [[L, B], [B, R]].forEach(([p, q], side) => {
+          for (let i = 0; i < 3; i++) {
+            const at = (u, v) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u - v];
+            const u = 0.08 + i * 0.31, v = 6 + f * (h - 8) / floors, vh = (h - 8) / floors - 4;
+            poly([at(u, v), at(u + 0.22, v), at(u + 0.22, v + vh), at(u, v + vh)], isNight() && (i + f + side) % 4 ? '#fde68a' : side ? '#7dd3fc' : '#bae6fd');
+          }
         });
       }
 
+      function isoLot(cx, cy, a, kind, stage, label, neon, badge) {
+        isoBox(cx, cy + 5, a * 1.14, 5, '#64748b', '#475569', stage ? '#d6d3d1' : '#a16207');
+        cy -= 2;
+        const s = a * 0.68, h = { hq: a * 1.5, cafe: a * 0.7, hub: a * 1.0, tower: a * 1.6 }[kind];
+        ell(cx + s * 0.55, cy + 6, s, s * 0.33, 'rgba(0,0,0,.25)');
+        if (stage === 0) {
+          [[-s, 0], [0, s / 2]].forEach(([dx, dy]) => poly([[cx + dx, cy + dy], [cx + dx + s, cy + dy + s / 2 * (dx ? 1 : -1)], [cx + dx + s, cy + dy + s / 2 * (dx ? 1 : -1) - 11], [cx + dx, cy + dy - 11]], '#2563eb', '#facc15'));
+          rect(cx - 12, cy - 16, 22, 11, '#f59e0b'); poly([[cx + 6, cy - 15], [cx + 20, cy - 34], [cx + 30, cy - 10]], null, '#f59e0b', 4); ell(cx - 2, cy - 4, 13, 4, '#1c1917');
+        } else if (stage === 1) {
+          isoBox(cx, cy, s * 0.35, h * 0.9, '#9ca3af', '#6b7280', '#d1d5db');
+          [[-s, 0], [0, s / 2], [s, 0]].forEach(([dx, dy]) => rect(cx + dx - 1.5, cy + dy - h, 3, h, '#b91c1c'));
+          for (let j = 1; j <= 3; j++) poly([[cx - s, cy - h * j / 3], [cx, cy + s / 2 - h * j / 3], [cx + s, cy - h * j / 3]], null, '#b91c1c', 2.5);
+        } else {
+          const c = { hq: ['#1d4ed8', '#1e3a8a', '#93c5fd'], cafe: ['#b45309', '#78350f', '#fcd34d'], hub: ['#c2410c', '#9a3412', '#e7e5e4'], tower: ['#7c3aed', '#4c1d95', '#c4b5fd'] }[kind];
+          isoBox(cx, cy, s, h, ...c, kind === 'cafe' ? 1 : kind === 'hub' ? 3 : 5);
+          if (stage === 2) { for (let j = 1; j < 4; j++) poly([[cx - s - 3, cy - h * j / 4], [cx, cy + s / 2 + 2 - h * j / 4], [cx + s + 3, cy - h * j / 4]], null, '#f59e0b', 2); [-s - 3, 0, s + 3].forEach(dx => rect(cx + dx, cy - h + (dx ? 0 : s / 2), 1.5, h, '#e5e7eb')); }
+          else if (kind === 'hq') { ell(cx, cy - h, s * 0.45, s * 0.2, '#475569', '#fde047'); txt('H', cx, cy - h + 3, 9, '#fde047'); rect(cx + s * 0.55, cy - h - 18, 2, 18, '#e2e8f0'); ell(cx + s * 0.55 + 1, cy - h - 18, 2.5, 2.5, '#ef4444'); poly([[cx - s + 6, cy - 14], [cx - s * 0.5, cy - h + 14]], null, 'rgba(255,255,255,.55)', 3); }
+          else if (kind === 'cafe') {
+            for (let i = 0; i < 6; i++) { const x = cx - s + i * s / 6, y = cy - 20 + i * s / 12; poly([[x, y], [x + s / 6, y + s / 12], [x + s / 6 - 6, y + s / 12 + 10], [x - 6, y + 10]], i % 2 ? '#fff7ed' : '#dc2626'); }
+            [s * 0.55, s * 1.05].forEach(dx => { rect(cx + dx, cy + 2, 1.5, 14, '#44403c'); poly([[cx + dx - 10, cy + 4], [cx + dx + 1, cy - 4], [cx + dx + 12, cy + 4]], '#0d9488'); });
+            for (let i = 0; i <= 8; i++) ell(cx - s + i * s / 4, cy - h + 8 + Math.sin(i * Math.PI / 4) * 6, 1.8, 1.8, '#fef08a');
+          } else if (kind === 'hub') {
+            [-0.45, 0.05].forEach(k => poly([[cx + k * s, cy - h], [cx + k * s + 9, cy - h - 7], [cx + k * s + 22, cy - h - 1], [cx + k * s + 13, cy - h + 6]], '#1e40af', '#e2e8f0'));
+            rect(cx - 5, cy - h - 14, 12, 8, '#f1f5f9'); ell(cx + 1, cy - h - 10, 2.5, 2.5, '#64748b');
+          }
+        }
+        sign(label, cx, cy + a * 0.4, neon);
+        if (badge) sign(badge, cx, cy - h - 26 + Math.sin(performance.now() * 0.003) * 3, '#fde047');
+      }
+
       function drawTownMap() {
-        ctx.fillStyle = Textures.grass || '#2d6a4f'; ctx.fillRect(0, 0, width, height);
-        ctx.fillStyle = Textures.asphalt || '#334155';
-        ctx.fillRect(0, height * 0.46, width, 42);
-        ctx.fillRect(width * 0.44, 0, 42, height);
-
-        drawBox3D(18, 66, 122, 86, 22, '#3b82f6', '#1d4ed8', '#0f172a');
-        ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 8.5px Inter, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('🏢 OFFICE HQ', 79, 112);
-
-        const cafe = TOWN_BUILDINGS[0];
-        const gym = TOWN_BUILDINGS[1];
-        const tower = TOWN_BUILDINGS[2];
-
-        drawConstructionPlot(width - 142, 66, 124, 96, getBuildingPhase(cafe), cafe.top, cafe.front, cafe.label);
-        drawConstructionPlot(18, height * 0.56, 124, 96, getBuildingPhase(gym), gym.top, gym.front, gym.label);
-        drawConstructionPlot(width - 142, height * 0.56, 124, 96, getBuildingPhase(tower), tower.top, tower.front, tower.label);
+        const mx = width / 2, my = height * 0.56, a = Math.min(width * 0.17, height * 0.115);
+        const [cafe, hub, tower] = TOWN_BUILDINGS, slope = height * 0.3 / width;
+        rect(0, 0, width, height, '#4d7c4a');
+        [1, -1].forEach(d => {
+          const line = (off, c, lw, dash = []) => { ctx.setLineDash(dash); poly([[0, my - d * slope * mx + off], [width, my + d * slope * mx + off]], null, c, lw); ctx.setLineDash([]); };
+          line(0, '#d6d3d1', 40); line(0, '#334155', 30); line(0, '#facc15', 1.5, [9, 8]);
+        });
+        [-1, 1].forEach(d => [-1, 1].forEach(e => { for (let i = 0; i < 4; i++) { const x = mx + d * (30 + i * 6), y = my + e * d * slope * (30 + i * 6); poly([[x, y - 13], [x, y + 13]], null, '#f8fafc', 3); } }));
+        vehicles.slice(0, 4).forEach((v, i) => { const x = v.pos * width, y = my + (i % 2 ? 1 : -1) * slope * (x - mx) + 4; ell(x, y + 5, 12, 4, 'rgba(0,0,0,.3)'); roundRect(x - 10, y - 6, 20, 11, 4, v.color, '#0f172a'); rect(x - 4, y - 9, 9, 5, '#bae6fd'); });
+        [[0.06, 0.34], [0.93, 0.32], [0.08, 0.83], [0.92, 0.83], [0.2, 0.22], [0.8, 0.21]].forEach(([x, y]) => palm(width * x, height * y));
+        isoLot(mx, height * 0.31, a, 'hq', 3, 'OFFICE HQ', '#38bdf8');
+        [[width * 0.23, my, 'cafe', cafe, 'TOWN CAFÉ', '#fb923c'], [width * 0.75, my, 'hub', hub, 'TECH HUB', '#f472b6'], [mx, height * 0.83, 'tower', tower, 'SKYSCRAPER', '#c084fc']].forEach(([x, y, kind, b, label, neon]) =>
+          isoLot(x, y, a, kind, stageOf(b), `${label} ${stageOf(b) + 1}/4`, neon, getBuildingPhase(b) === 4 ? topName(b.id) : ''));
+        tint();
+        if (isNight()) [[0.36, 0.45], [0.64, 0.45], [0.36, 0.69], [0.64, 0.69]].forEach(([x, y]) => { ell(width * x, height * y + 20, 24, 11, 'rgba(254,240,138,.22)'); rect(width * x, height * y - 6, 2, 26, '#1f2937'); ell(width * x, height * y - 7, 4, 3, '#fef9c3'); });
       }
 
       function drawAtmosphere() {
         const hr = gameMinutes / 60;
-        if (hr >= 17 && hr < 20) { ctx.fillStyle = 'rgba(249, 115, 22, 0.14)'; ctx.fillRect(0, 0, width, height); }
-        else if (hr >= 20 || hr < 6) { ctx.fillStyle = 'rgba(15, 23, 42, 0.34)'; ctx.fillRect(0, 0, width, height); }
+        if (currentScene !== 'street' && currentScene !== 'town') tint();
         if (weather === 'rain') {
           ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)'; ctx.lineWidth = 1.5;
           for (let i = 0; i < 24; i++) {
@@ -1247,12 +1534,12 @@
         elLevel.textContent = companyLevel;
         elTownExpLabel.textContent = `EXP ${Math.floor(totalTownExp)}`;
 
-        document.getElementById('deptScoreTech').textContent = deptScores.TECH || 0;
-        document.getElementById('deptScoreSales').textContent = deptScores.SALES || 0;
-        document.getElementById('deptScoreDesign').textContent = deptScores.DESIGN || 0;
-        document.getElementById('deptScoreHr').textContent = deptScores.HR || 0;
+        document.getElementById('deptScoreTech').textContent = shift.scores.TECH || 0;
+        document.getElementById('deptScoreSales').textContent = shift.scores.SALES || 0;
+        document.getElementById('deptScoreDesign').textContent = shift.scores.DESIGN || 0;
+        document.getElementById('deptScoreHr').textContent = shift.scores.HR || 0;
 
-        const topDept = DEPTS.reduce((a, b) => (deptScores[a] >= deptScores[b] ? a : b));
+        const topDept = DEPTS.reduce((a, b) => (shift.scores[a] >= shift.scores[b] ? a : b));
         document.getElementById('topDeptBadge').textContent = `👑 #1 ${topDept}`;
         document.getElementById('topDeptBadge').style.color = DEPT_COLORS[topDept];
 
@@ -1326,11 +1613,18 @@
         if (w) handleChat(w.id, w.name, `!${d}`);
       });
 
-      document.getElementById('btnGiftCoffee').addEventListener('click', () => { const w = workers[0]; if (w) handleGift(w.id, w.name, 'Rose', 5, 'coffee'); });
+      document.getElementById('btnGiftCoffee').addEventListener('click', () => { const w = workers[0]; if (w) handleGift(w.id, w.name, 'Rose', 1, 'coffee'); });
       document.getElementById('btnGiftPromote').addEventListener('click', () => { const w = workers.find(x => x.rankIdx < 4) || workers[0]; if (w) handleGift(w.id, w.name, 'Perfume', 20, 'promote'); });
       document.getElementById('btnGiftFire').addEventListener('click', () => { const w = workers[0]; if (w) handleGift(w.id, w.name, 'Fire Siren', 60, 'fire'); });
       document.getElementById('btnGiftPayday').addEventListener('click', () => { const w = workers[0]; if (w) handleGift(w.id, w.name, 'Money Gun', 75, 'payday'); });
       document.getElementById('btnGiftCeo').addEventListener('click', () => { const w = workers.find(x => x.rankIdx < 4) || workers[0]; if (w) handleGift(w.id, w.name, 'CEO Crown', 150, 'ceo'); });
+
+      document.getElementById('btnCrisis').addEventListener('click', startCrisis);
+      document.getElementById('btnEndShift').addEventListener('click', endShift);
+      document.getElementById('btnAddStreak').addEventListener('click', () => workers.forEach(w => {
+        const p = playerDB[w.id]; if (!p) return;
+        clockIn(p); p.streakStart -= 5 * 60000;
+      }));
 
       const btnExitLive = document.getElementById('btnExitLiveMode');
       document.getElementById('btnLiveModeToggle').addEventListener('click', () => { document.body.classList.add('live-mode'); btnExitLive.classList.remove('hidden'); setTimeout(resizeCanvas, 50); });
@@ -1350,6 +1644,9 @@
       document.getElementById('btnCancelReset').addEventListener('click', () => confirmModal.classList.add('hidden'));
       document.getElementById('btnConfirmReset').addEventListener('click', () => {
         localStorage.removeItem(SAVE_KEY);
+        onFloor.clear(); crisis = null; combo = { count: 0, until: 0 };
+        shift = { scores: zeroScores(), endsAt: Date.now() + SHIFT_MS, boost: null };
+        document.getElementById('crisisPanel').classList.add('hidden');
         playerDB = {}; workers = []; companyLevel = 1; companyExp = 0; totalTownExp = 0;
         deptScores = { TECH: 0, SALES: 0, DESIGN: 0, HR: 0 };
         elSavedCount.textContent = '0'; confirmModal.classList.add('hidden');
@@ -1381,6 +1678,7 @@
       }
 
       setInterval(() => saveGame(true), 10000);
+      setInterval(retentionTick, 250);
       window.onload = () => { resizeCanvas(); initTextures(); connectTikFinity(); requestAnimationFrame(loop); };
     })();
   </script>
