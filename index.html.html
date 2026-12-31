@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Town & Office 24Jam — TikTok LIVE Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #090d16 70%);
+      color: #f8fafc;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* 9:16 Vertical Stream Frame */
+    .stream-frame {
+      width: 100%;
+      max-width: 405px;
+      aspect-ratio: 9 / 16;
+      background: #0f172a;
+      border-radius: 24px;
+      border: 3px solid #334155;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(148, 163, 184, 0.14);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Fullscreen Live Mode (?mode=live) for OBS 1080x1920 Browser Source */
+    body.live-mode {
+      padding: 0 !important;
+      margin: 0 !important;
+      background: #000000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      width: 100vw;
+    }
+    body.live-mode .stream-frame {
+      max-width: none;
+      width: min(100vw, calc(100vh * 9 / 16));
+      height: min(100vh, calc(100vw * 16 / 9));
+      aspect-ratio: 9 / 16;
+      border-radius: 0;
+      border: none;
+      box-shadow: none;
+    }
+    body.live-mode #simPanel {
+      display: none !important;
+    }
+
+    /* Live Ticker Scroll */
+    @keyframes tickerScroll {
+      0% { transform: translateX(100%); }
+      100% { transform: translateX(-100%); }
+    }
+    .ticker-text {
+      display: inline-block;
+      white-space: nowrap;
+      padding-left: 100%;
+      animation: tickerScroll 24s linear infinite;
+    }
+
+    /* Pulse Animations */
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.9); }
+    }
+    .live-dot { animation: livePulse 1.4s ease-in-out infinite; }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-56px) scale(1.2); }
+    }
+    .floating-icon {
+      position: absolute;
+      pointer-events: none;
+      animation: floatUp 1.3s ease-out forwards;
+      z-index: 40;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 99px; }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5 flex flex-col items-center justify-center">
+
+  <!-- Main Workspace Layout: 9:16 Stream Frame + Simulator Panel -->
+  <div id="layoutRoot" class="w-full max-w-5xl flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6">
+
+    <!-- ==================== 9:16 TIKTOK LIVE FRAME ==================== -->
+    <div class="stream-frame" id="streamFrame">
+
+      <!-- 1. TOP STATS HEADER BAR -->
+      <div class="bg-slate-900/95 backdrop-blur-md border-b border-slate-700/80 px-2.5 pt-2.5 pb-2 z-20 shrink-0">
+        <!-- Row 1: LIVE Badge + Title + Clock/Weather + WS Dot -->
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="flex items-center gap-1 bg-rose-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full tracking-wider shrink-0">
+              <span class="w-1.5 h-1.5 rounded-full bg-white live-dot"></span>LIVE
+            </span>
+            <span class="text-xs font-extrabold tracking-tight text-amber-300 truncate">Town & Office 24Jam</span>
+            <span id="hudWsDot" title="TikFinity WebSocket Status" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+          </div>
+          <div class="flex items-center gap-1.5 text-[10px] font-semibold bg-slate-800 px-2 py-0.5 rounded-full border border-slate-700 shrink-0">
+            <span id="weatherIcon">☀️</span>
+            <span id="timeLabel" class="mono text-sky-300">09:00</span>
+            <span id="dayPhaseBadge" class="text-slate-300 text-[9px]">Morning</span>
+          </div>
+        </div>
+
+        <!-- Row 2: Key Counters Grid -->
+        <div class="grid grid-cols-4 gap-1 text-center mb-1.5">
+          <div class="bg-slate-800/90 rounded-lg py-1 px-1 border border-slate-700/60">
+            <div class="text-[8px] font-bold text-slate-400 uppercase tracking-wider">Residents</div>
+            <div id="statResidents" class="text-xs font-black text-emerald-400 mono">0</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-lg py-1 px-1 border border-slate-700/60">
+            <div class="text-[8px] font-bold text-slate-400 uppercase tracking-wider">Active</div>
+            <div id="statActive" class="text-xs font-black text-sky-400 mono">0</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-lg py-1 px-1 border border-slate-700/60">
+            <div class="text-[8px] font-bold text-slate-400 uppercase tracking-wider">Visitors</div>
+            <div id="statVisitors" class="text-xs font-black text-amber-400 mono">0</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-lg py-1 px-1 border border-slate-700/60">
+            <div class="text-[8px] font-bold text-slate-400 uppercase tracking-wider">Co. Lvl</div>
+            <div id="statLevel" class="text-xs font-black text-purple-400 mono">1</div>
+          </div>
+        </div>
+
+        <!-- Row 3: Milestone Bar + Coffee Energy Multiplier -->
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-[9px] font-bold text-slate-300">
+            <span>🏢 Milestone: <span id="milestoneText" class="text-amber-300">Unlock Town Cafe</span></span>
+            <span id="milestonePct" class="mono text-emerald-300">0%</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700/60">
+            <div id="milestoneBar" class="h-full bg-gradient-to-r from-emerald-500 via-amber-400 to-purple-500 transition-all duration-300" style="width: 15%"></div>
+          </div>
+          <div class="flex items-center gap-1.5 pt-0.5">
+            <span class="text-[9px] font-bold text-orange-300 shrink-0">☕ Energy</span>
+            <div class="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700/60">
+              <div id="energyBar" class="h-full bg-gradient-to-r from-orange-500 to-yellow-300 transition-all duration-200" style="width: 25%"></div>
+            </div>
+            <span id="boostBadge" class="text-[8px] font-black px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">1× EXP</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. MAIN 2D CANVAS AREA -->
+      <div class="relative flex-1 bg-slate-950 overflow-hidden" id="canvasContainer">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Scene Info Tag (Top-Left inside canvas) -->
+        <div class="absolute top-2 left-2 bg-slate-900/85 backdrop-blur-sm border border-slate-600/60 px-2 py-1 rounded-lg pointer-events-none z-10 flex items-center gap-2">
+          <div>
+            <div id="sceneTitle" class="text-[10px] font-black text-amber-300 uppercase tracking-wider">OFFICE FLOOR</div>
+            <div id="sceneSub" class="text-[8px] text-slate-300">Open-Plan • Auto-Sim</div>
+          </div>
+          <div class="bg-slate-800 border border-slate-600 px-1.5 py-0.5 rounded text-[9px] font-bold text-sky-300 mono" id="camTimerText">14s</div>
+        </div>
+
+        <!-- Event Alert Overlay Banner -->
+        <div id="eventAlertBanner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 w-[86%] bg-rose-600/95 border-2 border-yellow-300 text-white text-center px-3 py-1.5 rounded-xl shadow-2xl z-30 pointer-events-none">
+          <div id="eventAlertTitle" class="text-xs font-black tracking-wide uppercase">🚨 FIRE DRILL!</div>
+          <div id="eventAlertSub" class="text-[9px] font-semibold">All staff evacuate!</div>
+        </div>
+
+        <!-- Right-Edge Compact Gift Trigger Guide -->
+        <div class="absolute right-1.5 top-[42%] -translate-y-1/2 flex flex-col gap-1.5 z-20 pointer-events-none">
+          <div class="bg-slate-900/85 backdrop-blur-sm border border-orange-400/50 rounded-xl px-1.5 py-1 flex items-center gap-1.5 shadow-lg">
+            <span class="text-xs">☕</span>
+            <div class="leading-tight pr-0.5">
+              <div class="text-[8px] font-black text-orange-300">Coffee Rush</div>
+              <div class="text-[7px] text-slate-300">1-9 coins • 2× EXP</div>
+            </div>
+          </div>
+          <div class="bg-slate-900/85 backdrop-blur-sm border border-emerald-400/50 rounded-xl px-1.5 py-1 flex items-center gap-1.5 shadow-lg">
+            <span class="text-xs">🌹</span>
+            <div class="leading-tight pr-0.5">
+              <div class="text-[8px] font-black text-emerald-300">Rank Skip</div>
+              <div class="text-[7px] text-slate-300">10-29 • +1 Rank</div>
+            </div>
+          </div>
+          <div class="bg-slate-900/85 backdrop-blur-sm border border-rose-400/50 rounded-xl px-1.5 py-1 flex items-center gap-1.5 shadow-lg">
+            <span class="text-xs">🚨</span>
+            <div class="leading-tight pr-0.5">
+              <div class="text-[8px] font-black text-rose-300">Fire Drill</div>
+              <div class="text-[7px] text-slate-300">30-99 • Chaos!</div>
+            </div>
+          </div>
+          <div class="bg-slate-900/85 backdrop-blur-sm border border-amber-300/60 rounded-xl px-1.5 py-1 flex items-center gap-1.5 shadow-lg">
+            <span class="text-xs">👑</span>
+            <div class="leading-tight pr-0.5">
+              <div class="text-[8px] font-black text-amber-300">CEO Crown</div>
+              <div class="text-[7px] text-slate-300">100+ • Instant CEO</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. BOTTOM EVENT TICKER & UNCLUTTERED TIKTOK CHAT SAFE AREA (~18%) -->
+      <div class="bg-slate-900/95 border-t border-slate-700/80 z-20 shrink-0 h-[16%] flex flex-col justify-between">
+        <!-- Scrolling Ticker -->
+        <div class="bg-indigo-950/95 border-b border-indigo-800/60 py-1 overflow-hidden flex items-center">
+          <span class="bg-amber-400 text-slate-950 text-[8px] font-black px-1.5 py-0.5 mx-1.5 rounded uppercase shrink-0 z-10">NEWS</span>
+          <div class="flex-1 overflow-hidden relative">
+            <div id="tickerContent" class="ticker-text text-[10px] font-semibold text-indigo-100">
+              Welcome to Town & Office 24Jam! Scroll in to auto-join as Visitor • Chat !work / !coffee / !upgrade / !meeting to become permanent Staff!
+            </div>
+          </div>
+        </div>
+
+        <!-- Subtle Safe Zone Bar -->
+        <div class="flex-1 px-3 py-1.5 flex flex-col justify-between text-[9px] text-slate-400/90 bg-gradient-to-b from-slate-900/90 to-slate-950">
+          <div class="flex items-center justify-between">
+            <span>💬 <b class="text-sky-300">!work</b> • <b class="text-orange-300">!coffee</b> • <b class="text-emerald-300">!upgrade</b> • <b class="text-purple-300">!meeting</b></span>
+            <button id="muteBtn" class="bg-slate-800/90 hover:bg-slate-700 text-slate-200 px-2 py-0.5 rounded-full border border-slate-600 transition text-[8px] font-bold shrink-0">🔊 SFX</button>
+          </div>
+          <div class="text-[8px] text-slate-500 text-center pb-0.5">
+            (TikTok LIVE Chat Safe Zone)
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 4. SIMULATOR CONTROL PANEL ==================== -->
+    <div id="simPanel" class="w-full max-w-md bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-4 shadow-2xl space-y-4">
+      <!-- Header -->
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-2.5">
+        <div>
+          <h1 class="text-base font-black text-white tracking-tight">🎮 Control & Simulator</h1>
+          <p class="text-[11px] text-slate-400">TikFinity WS • Auto-Save • OBS Mode</p>
+        </div>
+        <button id="btnLiveModeToggle" class="bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-extrabold px-2.5 py-1.5 rounded-xl shadow transition">
+          📺 Preview Live Mode
+        </button>
+      </div>
+
+      <!-- TikFinity WebSocket Section -->
+      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">TikFinity WebSocket</span>
+          <span id="wsStatusBadge" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">⚪ Offline</span>
+        </div>
+        <div class="flex gap-1.5">
+          <input id="wsUrlInput" type="text" value="ws://localhost:21213/" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] mono text-sky-300 focus:outline-none focus:border-sky-500" />
+          <button id="btnWsReconnect" class="bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold px-2.5 py-1 rounded-lg transition shrink-0">Connect</button>
+        </div>
+      </div>
+
+      <!-- Manual Camera Override -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <h2 class="text-[10px] font-black uppercase tracking-wider text-slate-400">Camera Director</h2>
+          <label class="flex items-center gap-1.5 cursor-pointer text-[10px] font-bold text-slate-300">
+            <input type="checkbox" id="autoCamToggle" checked class="accent-sky-500 w-3.5 h-3.5" />
+            Auto-Cycle (14s)
+          </label>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button data-scene="office" class="scene-pill text-[10px] font-bold py-1.5 rounded-xl bg-sky-600 text-white transition">🏢 Office</button>
+          <button data-scene="boardroom" class="scene-pill text-[10px] font-bold py-1.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">📊 Boardroom</button>
+          <button data-scene="town" class="scene-pill text-[10px] font-bold py-1.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition">🗺️ Town Map</button>
+        </div>
+      </div>
+
+      <!-- Viewer Event Simulators -->
+      <div>
+        <h2 class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">Simulate Viewer Events</h2>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btnJoin" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-[11px] font-extrabold py-2 px-2 rounded-xl shadow transition">➕ Viewer Join</button>
+          <button id="btnMassLike" class="bg-rose-600 hover:bg-rose-500 active:scale-95 text-white text-[11px] font-extrabold py-2 px-2 rounded-xl shadow transition">❤️ Mass Likes (+10)</button>
+          <button id="btnCmdWork" class="bg-sky-600 hover:bg-sky-500 active:scale-95 text-white text-[11px] font-extrabold py-2 px-2 rounded-xl shadow transition">💻 !work</button>
+          <button id="btnCmdCoffee" class="bg-amber-600 hover:bg-amber-500 active:scale-95 text-white text-[11px] font-extrabold py-2 px-2 rounded-xl shadow transition">☕ !coffee</button>
+          <button id="btnCmdUpgrade" class="bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-[11px] font-extrabold py-2 px-2 rounded-xl shadow transition">🛠️ !upgrade</button>
+          <button id="btnCmdMeeting" class="bg-fuchsia-600 hover:bg-fuchsia-500 active:scale-95 text-white text-[11px] font-extrabold py-2 px-2 rounded-xl shadow transition">📊 !meeting</button>
+        </div>
+      </div>
+
+      <!-- Gift Trigger Simulators -->
+      <div>
+        <h2 class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">Simulate TikTok Gifts</h2>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btnGiftCoffee" class="bg-gradient-to-r from-orange-600 to-amber-500 hover:brightness-110 active:scale-95 text-white text-[11px] font-extrabold py-2 px-2 rounded-xl shadow transition">☕ Coffee Rush</button>
+          <button id="btnGiftPromote" class="bg-gradient-to-r from-emerald-600 to-teal-500 hover:brightness-110 active:scale-95 text-white text-[11px] font-extrabold py-2 px-2 rounded-xl shadow transition">🌹 Promotion Skip</button>
+          <button id="btnGiftFire" class="bg-gradient-to-r from-rose-600 to-red-600 hover:brightness-110 active:scale-95 text-white text-[11px] font-extrabold py-2 px-2 rounded-xl shadow transition">🚨 Fire Drill</button>
+          <button id="btnGiftCeo" class="bg-gradient-to-r from-purple-600 to-amber-500 hover:brightness-110 active:scale-95 text-white text-[11px] font-extrabold py-2 px-2 rounded-xl shadow transition">👑 CEO Takeover</button>
+        </div>
+      </div>
+
+      <!-- Save Management -->
+      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+        <div class="text-[10px]">
+          <div class="font-black text-slate-300">localStorage Save</div>
+          <div class="text-slate-400 mono">Saved: <span id="savedCount" class="text-emerald-400">0</span> players</div>
+        </div>
+        <div class="flex gap-1.5">
+          <button id="btnExportSave" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[10px] font-bold px-2.5 py-1.5 rounded-lg transition">Export JSON</button>
+          <button id="btnResetSave" class="bg-rose-950 hover:bg-rose-900 border border-rose-700 text-rose-200 text-[10px] font-bold px-2.5 py-1.5 rounded-lg transition">Reset</button>
+        </div>
+      </div>
+
+      <!-- Live Event Log -->
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-[10px] font-black uppercase tracking-wider text-slate-400">Live Event Feed</h2>
+          <span class="text-[9px] text-slate-500 mono" id="saveTimestamp">Auto-save 15s</span>
+        </div>
+        <div id="eventLog" class="bg-slate-950/90 border border-slate-800 rounded-xl p-2 h-28 overflow-y-auto space-y-1 text-[10px]">
+          <div class="text-slate-400">Town & Office 24Jam initialized.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Non-Blocking Confirm Modal (No window.confirm/alert) -->
+  <div id="confirmModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 max-w-xs w-full shadow-2xl text-center space-y-4">
+      <div class="text-base font-black text-white">Reset Saved Progress?</div>
+      <p class="text-xs text-slate-400">This will clear all saved players, ranks, EXP, and company milestones from <span class="mono text-amber-300">localStorage</span>.</p>
+      <div class="flex gap-2 justify-center">
+        <button id="btnCancelReset" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold py-2 rounded-xl transition">Cancel</button>
+        <button id="btnConfirmReset" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold py-2 rounded-xl transition">Yes, Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exit Live Mode Floating Button (Only visible when manually toggled) -->
+  <button id="btnExitLiveMode" class="hidden fixed top-3 right-3 z-50 bg-slate-900/90 hover:bg-slate-800 border border-slate-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-xl">
+    ✕ Exit Live Mode
+  </button>
+
+  <!-- ==================== GAME ENGINE & TIKFINITY SCRIPT ==================== -->
+  <script>
+    (() => {
+      // ---------- LIVE MODE DETECTION (?mode=live) ----------
+      const params = new URLSearchParams(window.location.search);
+      let isLiveParam = params.get('mode') === 'live';
+      if (isLiveParam) {
+        document.body.classList.add('live-mode');
+      }
+
+      // ---------- CONSTANTS ----------
+      const SAVE_KEY = 'town_office_24jam_save_v1';
+      const RANKS = [
+        { name: 'Intern',   color: '#94a3b8', expMax: 100 },
+        { name: 'Junior',   color: '#38bdf8', expMax: 160 },
+        { name: 'Senior',   color: '#34d399', expMax: 240 },
+        { name: 'Manager',  color: '#fbbf24', expMax: 340 },
+        { name: 'Director', color: '#f472b6', expMax: 480 },
+        { name: 'CEO',      color: '#a855f7', expMax: 999 }
+      ];
+      const JOBS = ['Designer', 'Developer', 'Accountant', 'Sales', 'HR', 'Ops'];
+      const STARTER_NAMES = ['Ahmad', 'Siti', 'Ali', 'Nurul', 'Hakim', 'Aina', 'Farid', 'Zara', 'Danish', 'Amira', 'Rizky', 'Hana'];
+      const SHIRT_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#ef4444'];
+      const SCENES = ['office', 'boardroom', 'town'];
+      const SCENE_INFO = {
+        office:    { title: 'OFFICE FLOOR', sub: 'Open-Plan • Lobby • Pantry' },
+        boardroom: { title: 'BOARDROOM',    sub: 'CEO & Managers Strategy' },
+        town:      { title: 'TOWN MAP',     sub: 'Aerial Commute • Milestones' }
+      };
+
+      // ---------- AUDIO SYSTEM (Web Audio API) ----------
+      const AudioSys = {
+        ctx: null,
+        muted: false,
+        init() {
+          if (!this.ctx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) this.ctx = new Ctx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        },
+        tone(freq, dur = 0.12, type = 'sine', vol = 0.06) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + dur);
+        },
+        join()    { this.tone(520, 0.08, 'triangle'); setTimeout(() => this.tone(660, 0.1, 'triangle'), 70); },
+        coffee()  { this.tone(420, 0.07, 'sine'); setTimeout(() => this.tone(580, 0.1, 'sine'), 65); },
+        promote() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.14, 'triangle', 0.07), i * 70)); },
+        alarm()   { for (let i = 0; i < 4; i++) setTimeout(() => this.tone(i % 2 === 0 ? 880 : 620, 0.16, 'sawtooth', 0.045), i * 180); },
+        pop()     { this.tone(740, 0.06, 'sine', 0.05); }
+      };
+
+      // ---------- DOM REFERENCES ----------
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const container = document.getElementById('canvasContainer');
+      const streamFrame = document.getElementById('streamFrame');
+
+      const elResidents = document.getElementById('statResidents');
+      const elActive = document.getElementById('statActive');
+      const elVisitors = document.getElementById('statVisitors');
+      const elLevel = document.getElementById('statLevel');
+      const elMilestoneText = document.getElementById('milestoneText');
+      const elMilestonePct = document.getElementById('milestonePct');
+      const elMilestoneBar = document.getElementById('milestoneBar');
+      const elEnergyBar = document.getElementById('energyBar');
+      const elBoostBadge = document.getElementById('boostBadge');
+      const elTimeLabel = document.getElementById('timeLabel');
+      const elDayPhase = document.getElementById('dayPhaseBadge');
+      const elWeatherIcon = document.getElementById('weatherIcon');
+      const elSceneTitle = document.getElementById('sceneTitle');
+      const elSceneSub = document.getElementById('sceneSub');
+      const elCamTimerText = document.getElementById('camTimerText');
+      const elTicker = document.getElementById('tickerContent');
+      const elEventLog = document.getElementById('eventLog');
+      const elEventBanner = document.getElementById('eventAlertBanner');
+      const elEventBannerTitle = document.getElementById('eventAlertTitle');
+      const elEventBannerSub = document.getElementById('eventAlertSub');
+      const elSavedCount = document.getElementById('savedCount');
+      const elSaveTimestamp = document.getElementById('saveTimestamp');
+      const wsStatusBadge = document.getElementById('wsStatusBadge');
+      const hudWsDot = document.getElementById('hudWsDot');
+      const wsUrlInput = document.getElementById('wsUrlInput');
+
+      // ---------- GAME STATE ----------
+      let width = 380;
+      let height = 500;
+      let currentScene = 'office';
+      let autoCycle = true;
+      let camCountdown = 14;
+      let gameMinutes = 9 * 60;
+      let weather = 'clear'; // clear | rain | meteor
+      let weatherTimer = 28;
+      let energy = 25;
+      let coffeeRushTimer = 0;
+      let fireDrillTimer = 0;
+      let companyExp = 120;
+      let companyLevel = 1;
+      let simUserCounter = 1;
+
+      const tickerQueue = [
+        'Welcome to Town & Office 24Jam!',
+        'Auto-join on scroll • Chat to become permanent Staff!',
+        'Tap/Like to boost Coffee Energy (2× EXP).'
+      ];
+
+      // Persistent Player Database (id -> player data)
+      let playerDB = {};
+      // Active visual entities on canvas (up to 22 shown for crisp FPS)
+      let workers = [];
+      let particles = [];
+      let cars = [];
+
+      // Normalized Office Coordinates
+      const DESKS = [
+        { nx: 0.22, ny: 0.42 }, { nx: 0.50, ny: 0.42 },
+        { nx: 0.22, ny: 0.58 }, { nx: 0.50, ny: 0.58 },
+        { nx: 0.22, ny: 0.74 }, { nx: 0.50, ny: 0.74 }
+      ];
+      const COFFEE_SPOT = { nx: 0.78, ny: 0.44 };
+      const CEO_DESK = { nx: 0.75, ny: 0.21 };
+      const LOBBY_SPOT = { nx: 0.16, ny: 0.22 };
+
+      // ---------- LOCALSTORAGE SAVE / LOAD ----------
+      function saveGame(showStatus = false) {
+        try {
+          const payload = {
+            version: 1,
+            companyLevel,
+            companyExp,
+            players: playerDB,
+            savedAt: Date.now()
+          };
+          localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+          elSavedCount.textContent = Object.keys(playerDB).length;
+          if (showStatus) {
+            const d = new Date();
+            elSaveTimestamp.textContent = `Saved ${d.toTimeString().slice(0, 8)}`;
+          }
+        } catch (err) {
+          console.warn('Save failed:', err);
+        }
+      }
+
+      function loadGame() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return;
+          const data = JSON.parse(raw);
+          if (data && typeof data === 'object') {
+            companyLevel = data.companyLevel || 1;
+            companyExp = data.companyExp || 0;
+            playerDB = data.players || {};
+            elSavedCount.textContent = Object.keys(playerDB).length;
+
+            // Spawn up to 8 most recently seen saved players on canvas
+            const recent = Object.values(playerDB)
+              .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0))
+              .slice(0, 8);
+            recent.forEach(p => spawnWorkerEntity(p, p.isVisitor ? 'QUEUE' : 'WORK'));
+          }
+        } catch (err) {
+          console.warn('Load failed:', err);
+        }
+      }
+
+      // ---------- RESIZE CANVAS ----------
+      function resizeCanvas() {
+        const rect = container.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        width = rect.width;
+        height = rect.height;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resizeCanvas);
+
+      // ---------- HELPERS ----------
+      function formatTime(mins) {
+        const h = Math.floor(mins / 60) % 24;
+        const m = Math.floor(mins % 60);
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      }
+
+      function logEvent(msg, colorClass = 'text-slate-200') {
+        const row = document.createElement('div');
+        row.className = `${colorClass} leading-snug`;
+        row.textContent = `[${formatTime(gameMinutes)}] ${msg}`;
+        elEventLog.prepend(row);
+        while (elEventLog.children.length > 35) elEventLog.removeChild(elEventLog.lastChild);
+
+        tickerQueue.push(msg);
+        if (tickerQueue.length > 6) tickerQueue.shift();
+        elTicker.textContent = tickerQueue.join('   •   ');
+      }
+
+      function showBanner(title, sub, bgClass = 'bg-rose-600/95', duration = 3500) {
+        elEventBanner.className = `absolute top-14 left-1/2 -translate-x-1/2 w-[86%] ${bgClass} border-2 border-yellow-300 text-white text-center px-3 py-1.5 rounded-xl shadow-2xl z-30 pointer-events-none`;
+        elEventBannerTitle.textContent = title;
+        elEventBannerSub.textContent = sub;
+        elEventBanner.classList.remove('hidden');
+        clearTimeout(showBanner._t);
+        showBanner._t = setTimeout(() => elEventBanner.classList.add('hidden'), duration);
+      }
+
+      function spawnConfetti(x, y, count = 20) {
+        const colors = ['#fbbf24', '#34d399', '#38bdf8', '#f472b6', '#a855f7', '#ffffff'];
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x, y,
+            vx: (Math.random() - 0.5) * 145,
+            vy: -Math.random() * 120 - 30,
+            size: Math.random() * 4 + 2,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            life: 1.0
+          });
+        }
+      }
+
+      function spawnFloatingIcon(emoji = '❤️') {
+        const el = document.createElement('div');
+        el.className = 'floating-icon text-xl';
+        el.textContent = emoji;
+        el.style.left = `${35 + Math.random() * 52}%`;
+        el.style.bottom = '18%';
+        streamFrame.appendChild(el);
+        setTimeout(() => el.remove(), 1300);
+      }
+
+      // ---------- PLAYER & WORKER MANAGEMENT ----------
+      function getOrCreatePlayer(id, name, isVisitor = true) {
+        const cleanId = String(id || name || 'guest_' + Date.now()).toLowerCase();
+        if (!playerDB[cleanId]) {
+          playerDB[cleanId] = {
+            id: cleanId,
+            name: (name || cleanId).slice(0, 14),
+            rank: 0, // index into RANKS
+            exp: 0,
+            coins: 0,
+            deskLevel: 1,
+            job: JOBS[Math.floor(Math.random() * JOBS.length)],
+            isVisitor,
+            lastSeen: Date.now()
+          };
+        } else {
+          playerDB[cleanId].lastSeen = Date.now();
+          if (name) playerDB[cleanId].name = name.slice(0, 14);
+        }
+        return playerDB[cleanId];
+      }
+
+      function spawnWorkerEntity(playerData, startState = 'QUEUE') {
+        let existing = workers.find(w => w.id === playerData.id);
+        if (existing) {
+          existing.name = playerData.name;
+          existing.rankIdx = playerData.rank;
+          existing.exp = playerData.exp;
+          return existing;
+        }
+        if (workers.length >= 22) {
+          // Recycle oldest non-CEO worker
+          const idx = workers.findIndex(w => w.rankIdx < 5);
+          if (idx >= 0) workers.splice(idx, 1);
+        }
+        const deskIdx = Math.floor(Math.random() * DESKS.length);
+        const w = {
+          id: playerData.id,
+          name: playerData.name,
+          rankIdx: playerData.rank || 0,
+          exp: playerData.exp || 0,
+          shirt: SHIRT_COLORS[Math.floor(Math.random() * SHIRT_COLORS.length)],
+          skin: '#fcd5b5',
+          nx: LOBBY_SPOT.nx + Math.random() * 0.2,
+          ny: LOBBY_SPOT.ny,
+          tx: DESKS[deskIdx].nx,
+          ty: DESKS[deskIdx].ny + 0.04,
+          state: startState,
+          stateTimer: 2 + Math.random() * 3,
+          speech: '',
+          speechTimer: 0,
+          deskIdx,
+          bobPhase: Math.random() * Math.PI * 2
+        };
+        if (startState === 'WORK') {
+          const d = w.rankIdx === 5 ? CEO_DESK : DESKS[deskIdx];
+          w.nx = d.nx; w.ny = d.ny + 0.04;
+        }
+        workers.push(w);
+        return w;
+      }
+
+      function promoteWorker(w, silent = false) {
+        if (w.rankIdx >= RANKS.length - 1) return false;
+        w.rankIdx++;
+        w.exp = 0;
+        const p = playerDB[w.id];
+        if (p) {
+          p.rank = w.rankIdx;
+          p.exp = 0;
+          p.isVisitor = false;
+        }
+        const rankName = RANKS[w.rankIdx].name;
+        w.speech = `Promoted to ${rankName}! 🎉`;
+        w.speechTimer = 3.5;
+        companyExp += 60;
+        if (!silent) {
+          AudioSys.promote();
+          spawnConfetti(w.nx * width, w.ny * height, 26);
+          logEvent(`@${w.name} promoted to ${rankName}!`, 'text-amber-300 font-bold');
+          saveGame(true);
+        }
+        return true;
+      }
+
+      // ---------- EVENT HANDLERS (Used by BOTH TikFinity WS & Simulator) ----------
+      function handleViewerJoin(id, nickname) {
+        const p = getOrCreatePlayer(id, nickname, true);
+        const w = spawnWorkerEntity(p, 'QUEUE');
+        w.speech = 'Hi! Visiting 👋';
+        w.speechTimer = 2.5;
+        AudioSys.join();
+        logEvent(`@${p.name} joined Lobby (${p.job})`, 'text-emerald-300');
+      }
+
+      function handleViewerChat(id, nickname, text) {
+        const p = getOrCreatePlayer(id, nickname, false);
+        const wasVisitor = p.isVisitor;
+        p.isVisitor = false; // First chat upgrades visitor to permanent employee!
+        const w = spawnWorkerEntity(p, 'WALK_TO_DESK');
+        const msg = (text || '').trim().toLowerCase();
+
+        if (wasVisitor) {
+          logEvent(`@${p.name} is now permanent Staff!`, 'text-emerald-400 font-bold');
+        }
+
+        if (msg.startsWith('!work')) {
+          w.state = 'WALK_TO_DESK';
+          const d = w.rankIdx === 5 ? CEO_DESK : DESKS[w.deskIdx];
+          w.tx = d.nx; w.ty = d.ny + 0.04;
+          w.exp += 25; p.exp = w.exp;
+          w.speech = '!work Grinding 💻'; w.speechTimer = 2.5;
+          AudioSys.pop();
+          logEvent(`@${p.name}: !work (+25 EXP)`, 'text-sky-300');
+        } else if (msg.startsWith('!coffee')) {
+          w.state = 'COFFEE';
+          w.tx = COFFEE_SPOT.nx; w.ty = COFFEE_SPOT.ny;
+          w.stateTimer = 4;
+          energy = Math.min(100, energy + 10);
+          w.speech = '!coffee Break ☕'; w.speechTimer = 2.5;
+          AudioSys.coffee();
+          logEvent(`@${p.name}: !coffee (Energy +10)`, 'text-orange-300');
+        } else if (msg.startsWith('!upgrade')) {
+          p.deskLevel = (p.deskLevel || 1) + 1;
+          w.exp += 35; p.exp = w.exp;
+          w.speech = `Desk Lv.${p.deskLevel} 🛠️`; w.speechTimer = 2.5;
+          spawnConfetti(w.nx * width, w.ny * height, 10);
+          AudioSys.pop();
+          logEvent(`@${p.name} upgraded Desk to Lv.${p.deskLevel}`, 'text-indigo-300');
+        } else if (msg.startsWith('!meeting')) {
+          setScene('boardroom');
+          w.speech = '!meeting Let\'s sync 📊'; w.speechTimer = 2.5;
+          AudioSys.pop();
+          logEvent(`@${p.name} called a Boardroom meeting!`, 'text-fuchsia-300');
+        } else if (msg) {
+          w.exp += 10; p.exp = w.exp;
+          w.speech = msg.slice(0, 18); w.speechTimer = 2.5;
+          logEvent(`@${p.name}: ${msg.slice(0, 24)}`, 'text-slate-200');
+        }
+      }
+
+      function handleViewerLike(id, nickname, count = 1) {
+        const p = getOrCreatePlayer(id, nickname, false);
+        p.exp += count * 2;
+        energy = Math.min(100, energy + Math.min(25, count * 2));
+        const w = workers.find(x => x.id === p.id);
+        if (w) w.exp = p.exp;
+        spawnFloatingIcon(Math.random() > 0.35 ? '❤️' : '☕');
+        AudioSys.pop();
+      }
+
+      function handleViewerGift(id, nickname, giftName = 'Gift', diamonds = 1) {
+        const p = getOrCreatePlayer(id, nickname, false);
+        p.isVisitor = false;
+        p.coins = (p.coins || 0) + diamonds;
+        const w = spawnWorkerEntity(p, 'WORK');
+        const gLower = giftName.toLowerCase();
+
+        // Determine tier by diamond value or gift name keywords
+        if (diamonds >= 100 || gLower.includes('crown') || gLower.includes('lion') || gLower.includes('universe')) {
+          w.rankIdx = 5; p.rank = 5;
+          w.exp = 999; p.exp = 999;
+          w.speech = 'I AM THE CEO! 👑'; w.speechTimer = 4.5;
+          companyExp += 150;
+          AudioSys.promote();
+          spawnConfetti(width / 2, height / 2, 40);
+          showBanner(`👑 CEO TAKEOVER: @${p.name}!`, `Sent ${giftName}!`, 'bg-purple-600/95', 4200);
+          logEvent(`👑 HUGE GIFT: @${p.name} became CEO (${giftName})!`, 'text-purple-300 font-bold');
+        } else if (diamonds >= 30 || gLower.includes('fire') || gLower.includes('alarm') || gLower.includes('bomb')) {
+          fireDrillTimer = 5.5;
+          AudioSys.alarm();
+          showBanner('🚨 FIRE DRILL EVACUATION!', `Triggered by @${p.name} (${giftName})`, 'bg-rose-600/95', 4500);
+          logEvent(`🚨 @${p.name} triggered FIRE DRILL (${giftName})!`, 'text-rose-400 font-bold');
+        } else if (diamonds >= 10 || gLower.includes('rose') || gLower.includes('skip') || gLower.includes('promo')) {
+          promoteWorker(w);
+          showBanner(`🌹 @${p.name} PROMOTED!`, `New Rank: ${RANKS[w.rankIdx].name}`, 'bg-emerald-600/95', 3000);
+        } else {
+          coffeeRushTimer = 10;
+          energy = 100;
+          w.exp += 60; p.exp = w.exp;
+          AudioSys.coffee();
+          showBanner('☕ COFFEE RUSH (2× EXP)!', `Thanks @${p.name} for ${giftName}!`, 'bg-orange-600/95', 3200);
+          logEvent(`☕ @${p.name} sent ${giftName} — Coffee Rush!`, 'text-orange-300 font-bold');
+        }
+        saveGame(true);
+      }
+
+      // ---------- TIKFINITY WEBSOCKET INTEGRATION ----------
+      let ws = null;
+      let wsRetryTimer = null;
+
+      function setWsStatus(state) {
+        if (state === 'connected') {
+          wsStatusBadge.textContent = '🟢 Connected';
+          wsStatusBadge.className = 'text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-900/80 text-emerald-300 border border-emerald-600';
+          hudWsDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+        } else if (state === 'reconnecting') {
+          wsStatusBadge.textContent = '🟡 Reconnecting...';
+          wsStatusBadge.className = 'text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-amber-900/80 text-amber-300 border border-amber-600';
+          hudWsDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+        } else {
+          wsStatusBadge.textContent = '⚪ Offline';
+          wsStatusBadge.className = 'text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+          hudWsDot.className = 'w-2 h-2 rounded-full bg-slate-500 shrink-0';
+        }
+      }
+
+      function connectTikFinity() {
+        const url = (wsUrlInput.value || 'ws://localhost:21213/').trim();
+        if (ws) {
+          ws.onclose = null;
+          ws.close();
+          ws = null;
+        }
+        clearTimeout(wsRetryTimer);
+        setWsStatus('reconnecting');
+
+        try {
+          ws = new WebSocket(url);
+          ws.onopen = () => {
+            setWsStatus('connected');
+            logEvent('🟢 Connected to TikFinity WebSocket!', 'text-emerald-300 font-bold');
+          };
+
+          ws.onmessage = (evt) => {
+            try {
+              const packet = JSON.parse(evt.data);
+              const eventType = (packet.event || packet.type || '').toLowerCase();
+              const d = packet.data || packet;
+              const uid = d.uniqueId || d.userId || d.username || d.nickname;
+              const nick = d.nickname || d.uniqueId || d.username || 'Viewer';
+
+              if (eventType === 'member' || eventType === 'join') {
+                handleViewerJoin(uid, nick);
+              } else if (eventType === 'chat' || eventType === 'comment') {
+                handleViewerChat(uid, nick, d.comment || d.message || d.text || '');
+              } else if (eventType === 'like') {
+                handleViewerLike(uid, nick, Number(d.likeCount || d.count || 1));
+              } else if (eventType === 'gift') {
+                if (d.giftType === 1 && d.repeatEnd === false) return; // Wait for streak end
+                const gName = d.giftName || d.name || 'Gift';
+                const qty = Number(d.repeatCount || d.count || 1);
+                const diamonds = Number(d.diamondCount || d.coins || 1) * qty;
+                handleViewerGift(uid, nick, gName, diamonds);
+              }
+            } catch (parseErr) {
+              // Ignore malformed/ping frames
+            }
+          };
+
+          ws.onerror = () => {
+            setWsStatus('offline');
+          };
+
+          ws.onclose = () => {
+            setWsStatus('reconnecting');
+            wsRetryTimer = setTimeout(connectTikFinity, 5000);
+          };
+        } catch (err) {
+          setWsStatus('offline');
+          wsRetryTimer = setTimeout(connectTikFinity, 5000);
+        }
+      }
+
+      // ---------- SCENE SWITCHING ----------
+      function setScene(scene) {
+        currentScene = scene;
+        camCountdown = 14;
+        elSceneTitle.textContent = SCENE_INFO[scene].title;
+        elSceneSub.textContent = SCENE_INFO[scene].sub;
+        document.querySelectorAll('.scene-pill').forEach(btn => {
+          const active = btn.dataset.scene === scene;
+          btn.className = active
+            ? 'scene-pill text-[10px] font-bold py-1.5 rounded-xl bg-sky-600 text-white transition'
+            : 'scene-pill text-[10px] font-bold py-1.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+        });
+      }
+
+      document.querySelectorAll('.scene-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          AudioSys.pop();
+          setScene(btn.dataset.scene);
+        });
+      });
+
+      // ---------- INIT STARTER DATA ----------
+      loadGame();
+      if (workers.length === 0) {
+        STARTER_NAMES.slice(0, 5).forEach((name, idx) => {
+          const p = getOrCreatePlayer(name.toLowerCase(), name, idx === 4);
+          p.rank = idx === 0 ? 5 : (idx === 1 ? 3 : (idx === 2 ? 2 : (idx === 3 ? 1 : 0)));
+          spawnWorkerEntity(p, idx === 4 ? 'QUEUE' : 'WORK');
+        });
+        saveGame(false);
+      }
+
+      for (let i = 0; i < 6; i++) {
+        cars.push({
+          axis: i % 2 === 0 ? 'h' : 'v',
+          pos: Math.random(),
+          speed: 0.055 + Math.random() * 0.07,
+          dir: Math.random() > 0.5 ? 1 : -1,
+          color: ['#ef4444', '#38bdf8', '#fbbf24', '#f8fafc', '#10b981', '#a855f7'][i]
+        });
+      }
+
+      // Auto-save every 15 seconds
+      setInterval(() => saveGame(true), 15000);
+
+      // ---------- UPDATE LOOP ----------
+      function update(dt) {
+        gameMinutes = (gameMinutes + dt * 5.5) % (24 * 60);
+
+        weatherTimer -= dt;
+        if (weatherTimer <= 0) {
+          weatherTimer = 25 + Math.random() * 18;
+          const r = Math.random();
+          weather = r < 0.65 ? 'clear' : (r < 0.88 ? 'rain' : 'meteor');
+        }
+
+        if (autoCycle) {
+          camCountdown -= dt;
+          if (camCountdown <= 0) {
+            setScene(SCENES[(SCENES.indexOf(currentScene) + 1) % SCENES.length]);
+          }
+        }
+        elCamTimerText.textContent = autoCycle ? `${Math.ceil(camCountdown)}s` : 'LOCK';
+
+        if (coffeeRushTimer > 0) coffeeRushTimer = Math.max(0, coffeeRushTimer - dt);
+        if (fireDrillTimer > 0) fireDrillTimer = Math.max(0, fireDrillTimer - dt);
+        energy = Math.max(0, energy - dt * 1.2);
+
+        const expMult = (coffeeRushTimer > 0 || energy >= 75) ? 2 : 1;
+
+        // Company Level Up
+        const levelTarget = companyLevel * 250;
+        if (companyExp >= levelTarget) {
+          companyExp -= levelTarget;
+          companyLevel++;
+          AudioSys.promote();
+          showBanner(`🏆 COMPANY LEVEL ${companyLevel}!`, 'Town Districts Upgraded!', 'bg-purple-600/95', 3400);
+          logEvent(`🏢 Company reached Level ${companyLevel}!`, 'text-purple-300 font-bold');
+          saveGame(true);
+        }
+
+        // Update workers
+        workers.forEach(w => {
+          w.bobPhase += dt * 7;
+          if (w.speechTimer > 0) {
+            w.speechTimer -= dt;
+            if (w.speechTimer <= 0) w.speech = '';
+          }
+
+          if (fireDrillTimer > 0) {
+            w.nx += (0.5 - w.nx) * dt * 1.6;
+            w.ny += (0.86 - w.ny) * dt * 1.6;
+            if (!w.speech) { w.speech = 'EVACUATE! 🚨'; w.speechTimer = 1.4; }
+            return;
+          }
+
+          w.stateTimer -= dt;
+
+          if (w.state === 'QUEUE') {
+            if (w.stateTimer <= 0) {
+              w.state = 'WALK_TO_DESK';
+              const d = w.rankIdx === 5 ? CEO_DESK : DESKS[w.deskIdx];
+              w.tx = d.nx; w.ty = d.ny + 0.04;
+            }
+          } else if (w.state === 'WALK_TO_DESK') {
+            const dx = w.tx - w.nx, dy = w.ty - w.ny;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 0.02) {
+              w.state = 'WORK';
+              w.stateTimer = 5 + Math.random() * 5;
+            } else {
+              w.nx += (dx / dist) * dt * 0.22;
+              w.ny += (dy / dist) * dt * 0.22;
+            }
+          } else if (w.state === 'WORK') {
+            const gain = (w.rankIdx === 5 ? 9 : 6.5) * expMult * dt;
+            w.exp += gain;
+            companyExp += gain * 0.14;
+            const p = playerDB[w.id];
+            if (p) p.exp = w.exp;
+            if (w.exp >= RANKS[w.rankIdx].expMax && w.rankIdx < RANKS.length - 1) {
+              promoteWorker(w);
+            }
+            if (w.stateTimer <= 0) {
+              if (Math.random() < 0.32) {
+                w.state = 'COFFEE';
+                w.tx = COFFEE_SPOT.nx; w.ty = COFFEE_SPOT.ny;
+                w.stateTimer = 4;
+                w.speech = 'Coffee break ☕'; w.speechTimer = 2.0;
+              } else {
+                w.stateTimer = 5 + Math.random() * 4;
+              }
+            }
+          } else if (w.state === 'COFFEE') {
+            const dx = w.tx - w.nx, dy = w.ty - w.ny;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 0.02) {
+              w.nx += (dx / dist) * dt * 0.22;
+              w.ny += (dy / dist) * dt * 0.22;
+            }
+            if (w.stateTimer <= 0) {
+              w.state = 'WALK_TO_DESK';
+              const d = w.rankIdx === 5 ? CEO_DESK : DESKS[w.deskIdx];
+              w.tx = d.nx; w.ty = d.ny + 0.04;
+            }
+          }
+        });
+
+        cars.forEach(c => {
+          c.pos += c.speed * c.dir * dt;
+          if (c.pos > 1.1) c.pos = -0.1;
+          if (c.pos < -0.1) c.pos = 1.1;
+        });
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 210 * dt;
+          p.life -= dt * 1.1;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // HUD Updates
+        const totalSaved = Object.keys(playerDB).length;
+        const visitorsCount = Object.values(playerDB).filter(p => p.isVisitor).length;
+        const activeCount = workers.filter(w => w.state === 'WORK' || w.state === 'COFFEE').length;
+        elResidents.textContent = totalSaved;
+        elActive.textContent = activeCount;
+        elVisitors.textContent = visitorsCount;
+        elLevel.textContent = companyLevel;
+
+        const pct = Math.min(100, Math.round((companyExp / levelTarget) * 100));
+        elMilestonePct.textContent = `${pct}%`;
+        elMilestoneBar.style.width = `${pct}%`;
+        elMilestoneText.textContent = companyLevel === 1 ? 'Unlock Town Cafe' : (companyLevel === 2 ? 'Unlock Metro Station' : 'Skyline HQ Max!');
+
+        elEnergyBar.style.width = `${Math.min(100, Math.round(energy))}%`;
+        if (expMult === 2) {
+          elBoostBadge.textContent = coffeeRushTimer > 0 ? `2× (${Math.ceil(coffeeRushTimer)}s)` : '2× EXP!';
+          elBoostBadge.className = 'text-[8px] font-black px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 animate-pulse';
+        } else {
+          elBoostBadge.textContent = '1× EXP';
+          elBoostBadge.className = 'text-[8px] font-black px-1.5 py-0.5 rounded bg-slate-700 text-slate-300';
+        }
+
+        elTimeLabel.textContent = formatTime(gameMinutes);
+        const hr = gameMinutes / 60;
+        elDayPhase.textContent = (hr >= 6 && hr < 12) ? 'Morning' : (hr < 17 ? 'Afternoon' : (hr < 20 ? 'Evening' : 'Night'));
+        elWeatherIcon.textContent = weather === 'clear' ? '☀️' : (weather === 'rain' ? '🌧️' : '🌠');
+      }
+
+      // ---------- RENDERING HELPERS ----------
+      function roundRect(x, y, w, h, r, fill, stroke) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+        if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.8; ctx.stroke(); }
+      }
+
+      function drawChibi(w, x, y, showExp = true) {
+        const bob = Math.sin(w.bobPhase) * 1.8;
+        const r = RANKS[w.rankIdx] || RANKS[0];
+
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.beginPath(); ctx.ellipse(x, y + 12, 9, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+
+        roundRect(x - 7, y - 3 + bob, 14, 13, 5, w.shirt, '#0f172a');
+
+        ctx.beginPath(); ctx.arc(x, y - 10 + bob, 8.2, 0, Math.PI * 2);
+        ctx.fillStyle = w.skin; ctx.fill();
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(x - 3.2, y - 11 + bob, 2, 2.5);
+        ctx.fillRect(x + 1.4, y - 11 + bob, 2, 2.5);
+
+        if (w.rankIdx === 5) {
+          ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('👑', x, y - 20 + bob);
+        }
+
+        ctx.font = 'bold 9px Inter, sans-serif';
+        const tw = ctx.measureText(w.name).width + 10;
+        roundRect(x - tw / 2, y - 34 + bob, tw, 12, 4, 'rgba(15,23,42,0.88)', r.color);
+        ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'center';
+        ctx.fillText(w.name, x, y - 25 + bob);
+
+        if (showExp && w.rankIdx < 5) {
+          const bw = 24;
+          const pct = Math.min(1, w.exp / r.expMax);
+          ctx.fillStyle = 'rgba(15,23,42,0.85)'; ctx.fillRect(x - bw / 2, y - 39 + bob, bw, 3.5);
+          ctx.fillStyle = r.color; ctx.fillRect(x - bw / 2, y - 39 + bob, bw * pct, 3.5);
+        }
+
+        if (w.speech) {
+          ctx.font = 'bold 9px Inter, sans-serif';
+          const sw = ctx.measureText(w.speech).width + 10;
+          roundRect(x - sw / 2, y - 56 + bob, sw, 15, 6, '#ffffff', '#334155');
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(w.speech, x, y - 45.5 + bob);
+        }
+      }
+
+      // ---------- SCENE RENDERERS ----------
+      function drawOffice() {
+        ctx.fillStyle = '#334155'; ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(10, 46, width - 20, height - 58);
+
+        // Tile grid
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+        for (let gx = 10; gx < width - 10; gx += 26) { ctx.beginPath(); ctx.moveTo(gx, 46); ctx.lineTo(gx, height - 12); ctx.stroke(); }
+        for (let gy = 46; gy < height - 12; gy += 26) { ctx.beginPath(); ctx.moveTo(10, gy); ctx.lineTo(width - 10, gy); ctx.stroke(); }
+
+        // Lobby / HR Reception
+        roundRect(16, 54, width * 0.44, 72, 10, '#dbeafe', '#3b82f6');
+        ctx.fillStyle = '#1d4ed8'; ctx.font = 'bold 9px Inter, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('📋 LOBBY (AUTO-JOIN)', 24, 68);
+
+        // CEO Corner Office
+        roundRect(width * 0.52, 54, width * 0.43, 86, 10, '#f3e8ff', '#9333ea');
+        ctx.fillStyle = '#6b21a8'; ctx.fillText('👑 CEO OFFICE', width * 0.55, 68);
+        roundRect(width * CEO_DESK.nx - 26, height * CEO_DESK.ny - 12, 52, 20, 5, '#581c87', '#3b0764');
+
+        // Pantry & Coffee Machine
+        roundRect(width * 0.66, height * 0.34, width * 0.29, 130, 10, '#ffedd5', '#f97316');
+        ctx.fillStyle = '#c2410c'; ctx.fillText('☕ PANTRY', width * 0.69, height * 0.375);
+        roundRect(width * COFFEE_SPOT.nx - 14, height * COFFEE_SPOT.ny - 22, 28, 22, 4, '#475569', '#0f172a');
+        ctx.fillStyle = '#fbbf24'; ctx.fillRect(width * COFFEE_SPOT.nx - 8, height * COFFEE_SPOT.ny - 14, 16, 6);
+
+        // Plants
+        ctx.font = '18px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('🪴', 30, height - 28);
+        ctx.fillText('🪴', width - 30, height - 28);
+
+        // Desks
+        DESKS.forEach((d, idx) => {
+          const dx = width * d.nx, dy = height * d.ny;
+          roundRect(dx - 32, dy - 14, 64, 24, 5, '#92400e', '#451a03');
+          roundRect(dx - 11, dy - 11, 22, 10, 2, '#0f172a', '#64748b');
+          ctx.fillStyle = idx % 2 === 0 ? '#38bdf8' : '#34d399';
+          ctx.fillRect(dx - 9, dy - 9, 18, 6);
+        });
+
+        [...workers].sort((a, b) => a.ny - b.ny).forEach(w => drawChibi(w, w.nx * width, w.ny * height, true));
+      }
+
+      function drawBoardroom() {
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, width, height);
+        roundRect(14, 50, width - 28, height - 64, 14, '#0f172a', '#334155');
+        roundRect(24, 126, width - 48, height - 168, 18, '#1e3a8a', '#3b82f6');
+
+        roundRect(width * 0.14, 62, width * 0.72, 54, 6, '#f8fafc', '#475569');
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 10px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`COMPANY GROWTH: +${companyLevel * 28}%`, width / 2, 82);
+        [18, 28, 24, 38, 48].forEach((bh, i) => {
+          ctx.fillStyle = i === 4 ? '#10b981' : '#3b82f6';
+          ctx.fillRect(width * 0.30 + i * 28, 109 - bh * 0.44, 16, bh * 0.44);
+        });
+
+        const tx = width / 2 - 66, ty = height * 0.39, tw = 132, th = 185;
+        roundRect(tx, ty, tw, th, 26, '#78350f', '#451a03');
+        roundRect(tx + 12, ty + 14, tw - 24, th - 28, 16, '#92400e', null);
+
+        const execs = [...workers].sort((a, b) => b.rankIdx - a.rankIdx).slice(0, 6);
+        const seats = [
+          { x: width / 2, y: ty - 14 },
+          { x: tx - 18, y: ty + 48 }, { x: tx + tw + 18, y: ty + 48 },
+          { x: tx - 18, y: ty + 128 }, { x: tx + tw + 18, y: ty + 128 },
+          { x: width / 2, y: ty + th + 20 }
+        ];
+        execs.forEach((w, i) => { if (seats[i]) drawChibi(w, seats[i].x, seats[i].y, false); });
+      }
+
+      function drawTownMap() {
+        ctx.fillStyle = '#15803d'; ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, height * 0.46, width, 42);
+        ctx.fillRect(width * 0.44, 0, 42, height);
+
+        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2; ctx.setLineDash([10, 10]);
+        ctx.beginPath(); ctx.moveTo(0, height * 0.46 + 21); ctx.lineTo(width, height * 0.46 + 21); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(width * 0.44 + 21, 0); ctx.lineTo(width * 0.44 + 21, height); ctx.stroke();
+        ctx.setLineDash([]);
+
+        const bldg = (x, y, w, h, color, label, unlocked = true) => {
+          roundRect(x + 4, y + 6, w, h, 8, 'rgba(0,0,0,0.35)', null);
+          roundRect(x, y, w, h, 8, unlocked ? color : '#475569', '#0f172a');
+          ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 9px Inter, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(unlocked ? label : '🔒 LOCKED', x + w / 2, y + h / 2 + 3);
+        };
+
+        bldg(20, 74, 126, 108, '#2563eb', '🏢 OFFICE HQ', true);
+        bldg(width - 140, 74, 120, 108, '#d97706', '☕ TOWN CAFE', companyLevel >= 1);
+        bldg(20, height * 0.58, 126, 112, '#16a34a', '🌳 CENTRAL PARK', companyLevel >= 1);
+        bldg(width - 140, height * 0.58, 120, 112, '#7c3aed', '🚇 METRO STATION', companyLevel >= 2);
+
+        cars.forEach(c => {
+          if (c.axis === 'h') {
+            roundRect(c.pos * width - 10, c.dir > 0 ? height * 0.46 + 26 : height * 0.46 + 6, 20, 10, 3, c.color, '#0f172a');
+          } else {
+            roundRect(c.dir > 0 ? width * 0.44 + 6 : width * 0.44 + 26, c.pos * height - 10, 10, 20, 3, c.color, '#0f172a');
+          }
+        });
+      }
+
+      function drawAtmosphere() {
+        const hr = gameMinutes / 60;
+        if (hr >= 17 && hr < 20) {
+          ctx.fillStyle = 'rgba(249, 115, 22, 0.14)'; ctx.fillRect(0, 0, width, height);
+        } else if (hr >= 20 || hr < 6) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.34)'; ctx.fillRect(0, 0, width, height);
+        }
+        if (weather === 'rain') {
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)'; ctx.lineWidth = 1.5;
+          for (let i = 0; i < 24; i++) {
+            const rx = (i * 53 + performance.now() * 0.12) % width;
+            const ry = (i * 71 + performance.now() * 0.42) % height;
+            ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + 12); ctx.stroke();
+          }
+        } else if (weather === 'meteor') {
+          const mx = (performance.now() * 0.18) % (width + 120) - 60;
+          const my = (performance.now() * 0.12) % (height * 0.6);
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - 28, my - 18); ctx.stroke();
+        }
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, width, height);
+        if (currentScene === 'office') drawOffice();
+        else if (currentScene === 'boardroom') drawBoardroom();
+        else drawTownMap();
+        drawAtmosphere();
+
+        particles.forEach(p => {
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x, p.y, p.size, p.size);
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // ---------- SIMULATOR CONTROLS ----------
+      const nextSimUser = () => {
+        const name = STARTER_NAMES[simUserCounter % STARTER_NAMES.length] + simUserCounter;
+        simUserCounter++;
+        return { id: name.toLowerCase(), name };
+      };
+
+      document.getElementById('btnJoin').addEventListener('click', () => {
+        const u = nextSimUser();
+        handleViewerJoin(u.id, u.name);
+      });
+      document.getElementById('btnMassLike').addEventListener('click', () => {
+        const u = nextSimUser();
+        handleViewerLike(u.id, u.name, 10);
+        logEvent('❤️ Mass Likes (+10) boosted Coffee Energy!', 'text-rose-300');
+      });
+      document.getElementById('btnCmdWork').addEventListener('click', () => {
+        const w = workers[Math.floor(Math.random() * workers.length)];
+        if (w) handleViewerChat(w.id, w.name, '!work');
+      });
+      document.getElementById('btnCmdCoffee').addEventListener('click', () => {
+        const w = workers[Math.floor(Math.random() * workers.length)];
+        if (w) handleViewerChat(w.id, w.name, '!coffee');
+      });
+      document.getElementById('btnCmdUpgrade').addEventListener('click', () => {
+        const w = workers[Math.floor(Math.random() * workers.length)];
+        if (w) handleViewerChat(w.id, w.name, '!upgrade');
+      });
+      document.getElementById('btnCmdMeeting').addEventListener('click', () => {
+        const w = workers[Math.floor(Math.random() * workers.length)];
+        if (w) handleViewerChat(w.id, w.name, '!meeting');
+      });
+
+      document.getElementById('btnGiftCoffee').addEventListener('click', () => {
+        const w = workers[Math.floor(Math.random() * workers.length)];
+        if (w) handleViewerGift(w.id, w.name, 'Coffee', 5);
+      });
+      document.getElementById('btnGiftPromote').addEventListener('click', () => {
+        const w = workers.find(x => x.rankIdx < 5) || workers[0];
+        if (w) handleViewerGift(w.id, w.name, 'Rose Bundle', 15);
+      });
+      document.getElementById('btnGiftFire').addEventListener('click', () => {
+        const w = workers[Math.floor(Math.random() * workers.length)];
+        if (w) handleViewerGift(w.id, w.name, 'Fire Siren', 50);
+      });
+      document.getElementById('btnGiftCeo').addEventListener('click', () => {
+        const w = workers.find(x => x.rankIdx < 5) || workers[0];
+        if (w) handleViewerGift(w.id, w.name, 'CEO Crown', 150);
+      });
+
+      // Live Mode Toggle Button
+      const btnExitLive = document.getElementById('btnExitLiveMode');
+      document.getElementById('btnLiveModeToggle').addEventListener('click', () => {
+        document.body.classList.add('live-mode');
+        btnExitLive.classList.remove('hidden');
+        setTimeout(resizeCanvas, 50);
+      });
+      btnExitLive.addEventListener('click', () => {
+        document.body.classList.remove('live-mode');
+        btnExitLive.classList.add('hidden');
+        setTimeout(resizeCanvas, 50);
+      });
+
+      // Save Management
+      document.getElementById('btnExportSave').addEventListener('click', () => {
+        const raw = localStorage.getItem(SAVE_KEY) || JSON.stringify({ players: playerDB });
+        const blob = new Blob([raw], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'town_office_24jam_save.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      const confirmModal = document.getElementById('confirmModal');
+      document.getElementById('btnResetSave').addEventListener('click', () => confirmModal.classList.remove('hidden'));
+      document.getElementById('btnCancelReset').addEventListener('click', () => confirmModal.classList.add('hidden'));
+      document.getElementById('btnConfirmReset').addEventListener('click', () => {
+        localStorage.removeItem(SAVE_KEY);
+        playerDB = {};
+        workers = [];
+        companyLevel = 1;
+        companyExp = 0;
+        elSavedCount.textContent = '0';
+        confirmModal.classList.add('hidden');
+        logEvent('Save data reset.', 'text-rose-300');
+      });
+
+      document.getElementById('btnWsReconnect').addEventListener('click', connectTikFinity);
+      document.getElementById('autoCamToggle').addEventListener('change', (e) => { autoCycle = e.target.checked; });
+      document.getElementById('muteBtn').addEventListener('click', (e) => {
+        AudioSys.muted = !AudioSys.muted;
+        e.target.textContent = AudioSys.muted ? '🔇 MUTE' : '🔊 SFX';
+      });
+
+      window.onload = () => {
+        resizeCanvas();
+        connectTikFinity();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
