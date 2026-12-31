@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Town & Office 24Jam — TikTok LIVE Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #0b1120 70%);
+      color: #f8fafc;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* 9:16 Vertical Stream Frame */
+    .stream-frame {
+      width: 100%;
+      max-width: 405px;
+      aspect-ratio: 9 / 16;
+      background: #0f172a;
+      border-radius: 26px;
+      border: 4px solid #334155;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(148, 163, 184, 0.15);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Live Ticker Animation */
+    @keyframes tickerScroll {
+      0% { transform: translateX(100%); }
+      100% { transform: translateX(-100%); }
+    }
+    .ticker-text {
+      display: inline-block;
+      white-space: nowrap;
+      padding-left: 100%;
+      animation: tickerScroll 22s linear infinite;
+    }
+
+    /* Gift Trigger Pulse */
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.92); }
+    }
+    .live-dot {
+      animation: livePulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-48px) scale(1.15); }
+    }
+    .floating-heart {
+      position: absolute;
+      pointer-events: none;
+      animation: floatUp 1.2s ease-out forwards;
+      z-index: 40;
+    }
+
+    /* Custom Scrollbar for Control Panel */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 99px; }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5 flex flex-col items-center justify-center">
+
+  <!-- Main Workspace Layout: 9:16 Stream Frame + Simulator Panel -->
+  <div class="w-full max-w-5xl flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6">
+
+    <!-- ==================== 9:16 TIKTOK LIVE FRAME ==================== -->
+    <div class="stream-frame" id="streamFrame">
+
+      <!-- 1. TOP STATS HEADER BAR -->
+      <div class="bg-slate-900/95 backdrop-blur-md border-b border-slate-700/80 px-2.5 pt-2.5 pb-2 z-20 shrink-0">
+        <!-- Row 1: LIVE Badge + Title + Clock/Weather -->
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="flex items-center gap-1 bg-rose-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full tracking-wider shrink-0">
+              <span class="w-1.5 h-1.5 rounded-full bg-white live-dot"></span>LIVE
+            </span>
+            <span class="text-xs font-extrabold tracking-tight text-amber-300 truncate">Town & Office 24Jam</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-[10px] font-semibold bg-slate-800 px-2 py-0.5 rounded-full border border-slate-700 shrink-0">
+            <span id="weatherIcon">☀️</span>
+            <span id="timeLabel" class="mono text-sky-300">09:00</span>
+            <span id="dayPhaseBadge" class="text-slate-300 hidden sm:inline">Morning</span>
+          </div>
+        </div>
+
+        <!-- Row 2: Stats Grid -->
+        <div class="grid grid-cols-4 gap-1 text-center mb-1.5">
+          <div class="bg-slate-800/90 rounded-lg py-1 px-1 border border-slate-700/60">
+            <div class="text-[8px] font-bold text-slate-400 uppercase tracking-wider">Staff</div>
+            <div id="statStaff" class="text-xs font-black text-emerald-400 mono">0</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-lg py-1 px-1 border border-slate-700/60">
+            <div class="text-[8px] font-bold text-slate-400 uppercase tracking-wider">Active</div>
+            <div id="statActive" class="text-xs font-black text-sky-400 mono">0</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-lg py-1 px-1 border border-slate-700/60">
+            <div class="text-[8px] font-bold text-slate-400 uppercase tracking-wider">Interns</div>
+            <div id="statInterns" class="text-xs font-black text-amber-400 mono">0</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-lg py-1 px-1 border border-slate-700/60">
+            <div class="text-[8px] font-bold text-slate-400 uppercase tracking-wider">Co. Lvl</div>
+            <div id="statLevel" class="text-xs font-black text-purple-400 mono">1</div>
+          </div>
+        </div>
+
+        <!-- Row 3: Company Milestone Bar + Coffee Energy Boost Bar -->
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-[9px] font-bold text-slate-300">
+            <span>🏢 Milestone: <span id="milestoneText" class="text-amber-300">Unlock Cafe & Park</span></span>
+            <span id="milestonePct" class="mono text-emerald-300">0%</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700/60">
+            <div id="milestoneBar" class="h-full bg-gradient-to-r from-emerald-500 via-amber-400 to-purple-500 transition-all duration-300" style="width: 15%"></div>
+          </div>
+          <div class="flex items-center gap-1.5 pt-0.5">
+            <span class="text-[9px] font-bold text-orange-300 shrink-0">☕ Energy</span>
+            <div class="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700/60">
+              <div id="energyBar" class="h-full bg-gradient-to-r from-orange-500 to-yellow-300 transition-all duration-200" style="width: 25%"></div>
+            </div>
+            <span id="boostBadge" class="text-[8px] font-black px-1.5 py-0.2 rounded bg-slate-700 text-slate-300">1× EXP</span>
+          </div>
+        </div>
+
+        <!-- Row 4: Manual Scene Selector Pills + Camera Timer -->
+        <div class="flex items-center justify-between gap-1 mt-2">
+          <div class="flex items-center gap-1">
+            <button data-scene="office" class="scene-pill text-[9px] font-bold px-2 py-0.5 rounded-full bg-sky-500 text-white transition">🏢 OFFICE</button>
+            <button data-scene="boardroom" class="scene-pill text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 transition">📊 BOARDROOM</button>
+            <button data-scene="town" class="scene-pill text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 transition">🗺️ TOWN</button>
+          </div>
+          <div class="flex items-center gap-1 text-[9px] font-bold text-slate-400 mono">
+            <span id="camTimerIcon">🎥</span>
+            <span id="camTimerText">12s</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. MAIN 2D CANVAS AREA -->
+      <div class="relative flex-1 bg-slate-950 overflow-hidden" id="canvasContainer">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Scene Banner Label (Top-Left inside canvas) -->
+        <div class="absolute top-2 left-2 bg-slate-900/80 backdrop-blur-sm border border-slate-600/60 px-2 py-1 rounded-lg pointer-events-none z-10">
+          <div id="sceneTitle" class="text-[10px] font-black text-amber-300 uppercase tracking-wider">OFFICE FLOOR</div>
+          <div id="sceneSub" class="text-[8px] text-slate-300">Live Autonomous Sim</div>
+        </div>
+
+        <!-- Event Alert Overlay (Fire Drill / CEO Takeover / Coffee Rush) -->
+        <div id="eventAlertBanner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 w-[88%] bg-rose-600/95 border-2 border-yellow-300 text-white text-center px-3 py-1.5 rounded-xl shadow-xl z-20 animate-bounce pointer-events-none">
+          <div id="eventAlertTitle" class="text-xs font-black tracking-wide uppercase">🚨 FIRE DRILL!</div>
+          <div id="eventAlertSub" class="text-[9px] font-semibold">Evacuate to Town Assembly Point!</div>
+        </div>
+
+        <!-- 3. RIGHT-EDGE GIFT-TO-TRIGGER OVERLAY -->
+        <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex flex-col gap-1.5 z-20 pointer-events-none">
+          <div class="bg-slate-900/85 backdrop-blur-sm border border-orange-400/50 rounded-xl px-1.5 py-1 flex items-center gap-1.5 shadow-lg">
+            <span class="text-sm">☕</span>
+            <div class="leading-tight pr-0.5">
+              <div class="text-[8px] font-black text-orange-300">Coffee Rush</div>
+              <div class="text-[7px] text-slate-300">2× EXP (10s)</div>
+            </div>
+          </div>
+          <div class="bg-slate-900/85 backdrop-blur-sm border border-emerald-400/50 rounded-xl px-1.5 py-1 flex items-center gap-1.5 shadow-lg">
+            <span class="text-sm">🌹</span>
+            <div class="leading-tight pr-0.5">
+              <div class="text-[8px] font-black text-emerald-300">Rank Skip</div>
+              <div class="text-[7px] text-slate-300">Promote +1</div>
+            </div>
+          </div>
+          <div class="bg-slate-900/85 backdrop-blur-sm border border-rose-400/50 rounded-xl px-1.5 py-1 flex items-center gap-1.5 shadow-lg">
+            <span class="text-sm">🚨</span>
+            <div class="leading-tight pr-0.5">
+              <div class="text-[8px] font-black text-rose-300">Fire Drill</div>
+              <div class="text-[7px] text-slate-300">Chaos Event</div>
+            </div>
+          </div>
+          <div class="bg-slate-900/85 backdrop-blur-sm border border-amber-300/60 rounded-xl px-1.5 py-1 flex items-center gap-1.5 shadow-lg">
+            <span class="text-sm">👑</span>
+            <div class="leading-tight pr-0.5">
+              <div class="text-[8px] font-black text-amber-300">CEO Crown</div>
+              <div class="text-[7px] text-slate-300">Instant CEO</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. BOTTOM EVENT TICKER & SAFE AREA -->
+      <div class="bg-slate-900/95 border-t border-slate-700/80 z-20 shrink-0">
+        <!-- Live Scrolling Ticker -->
+        <div class="bg-indigo-950/90 border-b border-indigo-800/60 py-1 overflow-hidden flex items-center">
+          <span class="bg-amber-400 text-slate-950 text-[8px] font-black px-1.5 py-0.5 mx-1.5 rounded uppercase shrink-0 z-10">NEWS</span>
+          <div class="flex-1 overflow-hidden relative">
+            <div id="tickerContent" class="ticker-text text-[10px] font-semibold text-indigo-100">
+              Welcome to Town & Office 24Jam! Viewers auto-join HR Reception queue • Tap/Like to fill Coffee Energy • Send gifts to promote or trigger Fire Drill!
+            </div>
+          </div>
+        </div>
+        <!-- Simulated TikTok Safe Zone Footer (keeps bottom uncluttered for live comments) -->
+        <div class="px-3 py-2 flex items-center justify-between text-[9px] text-slate-400">
+          <span class="truncate">💬 Type <b class="text-sky-300">!work</b> or <b class="text-orange-300">!coffee</b> in live chat</span>
+          <button id="muteBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-0.5 rounded-full border border-slate-600 transition text-[9px] font-bold shrink-0">🔊 SFX ON</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 5. SIMULATOR CONTROL PANEL ==================== -->
+    <div class="w-full max-w-md bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-4 sm:p-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-3 mb-4">
+        <div>
+          <h1 class="text-base sm:text-lg font-black text-white tracking-tight">🎮 TikTok LIVE Simulator</h1>
+          <p class="text-xs text-slate-400">Test viewer joins, taps, chat commands & gifts live.</p>
+        </div>
+        <label class="flex items-center gap-2 cursor-pointer bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-700">
+          <span class="text-[10px] font-bold text-slate-300">Auto-Cam</span>
+          <input type="checkbox" id="autoCamToggle" checked class="accent-sky-500 w-4 h-4 cursor-pointer" />
+        </label>
+      </div>
+
+      <!-- Viewer Actions -->
+      <div class="mb-4">
+        <h2 class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2">Viewer Engagement</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="btnJoin" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow transition flex items-center justify-center gap-1.5">
+            ➕ Viewer Join (Auto-Queue)
+          </button>
+          <button id="btnLike" class="bg-rose-600 hover:bg-rose-500 active:scale-95 text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow transition flex items-center justify-center gap-1.5">
+            ❤️ Tap / Like (2× EXP)
+          </button>
+          <button id="btnCmdWork" class="bg-sky-600 hover:bg-sky-500 active:scale-95 text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow transition flex items-center justify-center gap-1.5">
+            💻 Chat: !work
+          </button>
+          <button id="btnCmdCoffee" class="bg-amber-600 hover:bg-amber-500 active:scale-95 text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow transition flex items-center justify-center gap-1.5">
+            ☕ Chat: !coffee
+          </button>
+        </div>
+      </div>
+
+      <!-- Gift-to-Trigger Panel -->
+      <div class="mb-4">
+        <h2 class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2">TikTok Gifts (Skip Progress / Chaos)</h2>
+        <div class="grid grid-cols-1 gap-2">
+          <button id="btnGiftCoffee" class="bg-gradient-to-r from-orange-600 to-amber-500 hover:brightness-110 active:scale-[0.98] text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow transition flex items-center justify-between">
+            <span>☕ Small Gift: Coffee Rush</span>
+            <span class="text-[10px] bg-black/25 px-2 py-0.5 rounded-full">2× EXP (10s)</span>
+          </button>
+          <button id="btnGiftPromote" class="bg-gradient-to-r from-emerald-600 to-teal-500 hover:brightness-110 active:scale-[0.98] text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow transition flex items-center justify-between">
+            <span>🌹 Medium Gift: Promote Random Staff</span>
+            <span class="text-[10px] bg-black/25 px-2 py-0.5 rounded-full">Rank Skip +1</span>
+          </button>
+          <button id="btnGiftFire" class="bg-gradient-to-r from-rose-600 to-red-600 hover:brightness-110 active:scale-[0.98] text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow transition flex items-center justify-between">
+            <span>🚨 Big Gift: Fire Drill Evacuation</span>
+            <span class="text-[10px] bg-black/25 px-2 py-0.5 rounded-full">Town Alert</span>
+          </button>
+          <button id="btnGiftCeo" class="bg-gradient-to-r from-purple-600 via-fuchsia-500 to-amber-500 hover:brightness-110 active:scale-[0.98] text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow transition flex items-center justify-between">
+            <span>👑 Mega Gift: CEO Takeover</span>
+            <span class="text-[10px] bg-black/25 px-2 py-0.5 rounded-full">Instant CEO</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Recent Activity Log -->
+      <div>
+        <h2 class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2">Live Event Feed</h2>
+        <div id="eventLog" class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 h-36 overflow-y-auto space-y-1.5 text-[11px]">
+          <div class="text-slate-400">System ready. Autonomous workers active...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GAME ENGINE SCRIPT ==================== -->
+  <script>
+    (() => {
+      // ---------- AUDIO SYSTEM (Web Audio API, no external URLs) ----------
+      const AudioSys = {
+        ctx: null,
+        muted: false,
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        },
+        playTone(freq, duration = 0.12, type = 'sine', vol = 0.08) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + duration);
+        },
+        join() { this.playTone(520, 0.1, 'triangle', 0.07); setTimeout(() => this.playTone(680, 0.12, 'triangle', 0.07), 80); },
+        promote() {
+          [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.playTone(f, 0.15, 'triangle', 0.08), i * 75));
+        },
+        alarm() {
+          for (let i = 0; i < 4; i++) {
+            setTimeout(() => this.playTone(i % 2 === 0 ? 880 : 620, 0.18, 'sawtooth', 0.05), i * 190);
+          }
+        },
+        pop() { this.playTone(760, 0.07, 'sine', 0.06); }
+      };
+
+      // ---------- CONSTANTS & RANKS ----------
+      const RANKS = [
+        { name: 'Intern',   color: '#94a3b8', expMax: 100, badge: 'I' },
+        { name: 'Junior',   color: '#38bdf8', expMax: 150, badge: 'J' },
+        { name: 'Senior',   color: '#34d399', expMax: 220, badge: 'S' },
+        { name: 'Manager',  color: '#fbbf24', expMax: 300, badge: 'M' },
+        { name: 'Director', color: '#f472b6', expMax: 400, badge: 'D' },
+        { name: 'CEO',      color: '#a855f7', expMax: 999, badge: '👑' }
+      ];
+
+      const NAMES = [
+        'Ahmad', 'Siti', 'Ali', 'Nurul', 'Hakim', 'Aina', 'Farid', 'Zara',
+        'Danish', 'Amira', 'Rizky', 'Hana', 'Irwan', 'Bella', 'Syafiq', 'Mila',
+        'Adam', 'Lina', 'Fikri', 'Nadia', 'Haikal', 'Sofea', 'Azim', 'Kaira'
+      ];
+
+      const SHIRT_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#ef4444'];
+      const SCENES = ['office', 'boardroom', 'town'];
+      const SCENE_INFO = {
+        office: { title: 'OFFICE FLOOR', sub: 'Open-Plan • HR Queue • Pantry • CEO' },
+        boardroom: { title: 'BOARDROOM', sub: 'Exec Strategy & Revenue Boost' },
+        town: { title: 'TOWN MAP', sub: 'Aerial Commute • Unlockable District' }
+      };
+
+      // ---------- DOM REFERENCES ----------
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const container = document.getElementById('canvasContainer');
+      const streamFrame = document.getElementById('streamFrame');
+
+      const elStaff = document.getElementById('statStaff');
+      const elActive = document.getElementById('statActive');
+      const elInterns = document.getElementById('statInterns');
+      const elLevel = document.getElementById('statLevel');
+      const elMilestoneText = document.getElementById('milestoneText');
+      const elMilestonePct = document.getElementById('milestonePct');
+      const elMilestoneBar = document.getElementById('milestoneBar');
+      const elEnergyBar = document.getElementById('energyBar');
+      const elBoostBadge = document.getElementById('boostBadge');
+      const elTimeLabel = document.getElementById('timeLabel');
+      const elDayPhase = document.getElementById('dayPhaseBadge');
+      const elWeatherIcon = document.getElementById('weatherIcon');
+      const elSceneTitle = document.getElementById('sceneTitle');
+      const elSceneSub = document.getElementById('sceneSub');
+      const elCamTimerText = document.getElementById('camTimerText');
+      const elTicker = document.getElementById('tickerContent');
+      const elEventLog = document.getElementById('eventLog');
+      const elEventBanner = document.getElementById('eventAlertBanner');
+      const elEventBannerTitle = document.getElementById('eventAlertTitle');
+      const elEventBannerSub = document.getElementById('eventAlertSub');
+      const autoCamToggle = document.getElementById('autoCamToggle');
+      const muteBtn = document.getElementById('muteBtn');
+
+      // ---------- GAME STATE ----------
+      let width = 380;
+      let height = 520;
+      let currentScene = 'office';
+      let autoCycle = true;
+      let camCountdown = 12;
+
+      let gameMinutes = 9 * 60; // Start 09:00 AM
+      let energy = 28; // 0-100
+      let coffeeRushTimer = 0; // seconds of 2x EXP
+      let fireDrillTimer = 0; // seconds
+      let companyExp = 180;
+      let companyLevel = 1;
+      let weather = 'sunny'; // sunny | rain | meteor
+      let weatherTimer = 25;
+
+      const tickerQueue = [
+        'Welcome to Town & Office 24Jam!',
+        'Viewers auto-join at HR Reception.',
+        'Tap/Like to boost Coffee Energy for 2× EXP!'
+      ];
+
+      let workers = [];
+      let particles = [];
+      let cars = [];
+      let usedNameIndex = 0;
+
+      // ---------- RESIZE CANVAS ----------
+      function resizeCanvas() {
+        const rect = container.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        width = rect.width;
+        height = rect.height;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // ---------- HELPERS ----------
+      function nextName() {
+        const base = NAMES[usedNameIndex % NAMES.length];
+        usedNameIndex++;
+        return usedNameIndex > NAMES.length ? `${base}${Math.floor(usedNameIndex / NAMES.length)}` : base;
+      }
+
+      function logEvent(msg, colorClass = 'text-slate-200') {
+        const row = document.createElement('div');
+        row.className = `${colorClass} leading-snug`;
+        row.textContent = `[${formatTime(gameMinutes)}] ${msg}`;
+        elEventLog.prepend(row);
+        while (elEventLog.children.length > 30) elEventLog.removeChild(elEventLog.lastChild);
+
+        tickerQueue.push(msg);
+        if (tickerQueue.length > 6) tickerQueue.shift();
+        elTicker.textContent = tickerQueue.join('   •   ');
+      }
+
+      function formatTime(mins) {
+        const h = Math.floor(mins / 60) % 24;
+        const m = Math.floor(mins % 60);
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      }
+
+      function showBanner(title, sub, bgClass = 'bg-rose-600/95', duration = 3500) {
+        elEventBanner.className = `absolute top-14 left-1/2 -translate-x-1/2 w-[88%] ${bgClass} border-2 border-yellow-300 text-white text-center px-3 py-1.5 rounded-xl shadow-xl z-20 animate-bounce pointer-events-none`;
+        elEventBannerTitle.textContent = title;
+        elEventBannerSub.textContent = sub;
+        elEventBanner.classList.remove('hidden');
+        clearTimeout(showBanner._t);
+        showBanner._t = setTimeout(() => elEventBanner.classList.add('hidden'), duration);
+      }
+
+      function spawnConfetti(x, y, count = 18) {
+        const colors = ['#fbbf24', '#34d399', '#38bdf8', '#f472b6', '#a855f7', '#ffffff'];
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x, y,
+            vx: (Math.random() - 0.5) * 140,
+            vy: -Math.random() * 120 - 30,
+            size: Math.random() * 4 + 2,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            life: 1.0
+          });
+        }
+      }
+
+      function spawnHeart() {
+        const heart = document.createElement('div');
+        heart.className = 'floating-heart text-xl';
+        heart.textContent = Math.random() > 0.35 ? '❤️' : '☕';
+        heart.style.left = `${40 + Math.random() * 50}%`;
+        heart.style.bottom = '16%';
+        streamFrame.appendChild(heart);
+        setTimeout(() => heart.remove(), 1200);
+      }
+
+      // ---------- DESK POSITIONS (Normalized 0..1) ----------
+      const DESKS = [
+        { nx: 0.22, ny: 0.42 }, { nx: 0.50, ny: 0.42 },
+        { nx: 0.22, ny: 0.58 }, { nx: 0.50, ny: 0.58 },
+        { nx: 0.22, ny: 0.74 }, { nx: 0.50, ny: 0.74 }
+      ];
+      const COFFEE_SPOT = { nx: 0.80, ny: 0.45 };
+      const CEO_DESK = { nx: 0.76, ny: 0.21 };
+      const HR_QUEUE_BASE = { nx: 0.16, ny: 0.22 };
+
+      // ---------- WORKER FACTORY ----------
+      function createWorker(name, rankIdx = 0, startState = 'QUEUE') {
+        const w = {
+          id: Math.random().toString(36).slice(2, 8),
+          name,
+          rankIdx,
+          exp: 0,
+          shirt: SHIRT_COLORS[Math.floor(Math.random() * SHIRT_COLORS.length)],
+          skin: '#fcd5b5',
+          nx: HR_QUEUE_BASE.nx + (Math.random() * 0.18),
+          ny: HR_QUEUE_BASE.ny,
+          tx: 0.5, ty: 0.5,
+          state: startState, // QUEUE | WALK_TO_DESK | WORK | COFFEE | MEETING | COMMUTE
+          stateTimer: 2 + Math.random() * 3,
+          speech: '',
+          speechTimer: 0,
+          deskIdx: Math.floor(Math.random() * DESKS.length),
+          bobPhase: Math.random() * Math.PI * 2
+        };
+        if (startState === 'WORK') {
+          const d = rankIdx === 5 ? CEO_DESK : DESKS[w.deskIdx];
+          w.nx = d.nx; w.ny = d.ny + 0.04;
+        }
+        return w;
+      }
+
+      function promoteWorker(w, silent = false) {
+        if (w.rankIdx >= RANKS.length - 1) return false;
+        w.rankIdx++;
+        w.exp = 0;
+        const r = RANKS[w.rankIdx];
+        w.speech = `Promoted to ${r.name}! 🎉`;
+        w.speechTimer = 3.5;
+        companyExp += 50;
+        if (!silent) {
+          AudioSys.promote();
+          spawnConfetti(w.nx * width, w.ny * height, 24);
+          logEvent(`@${w.name} promoted to ${r.name}!`, 'text-amber-300 font-bold');
+        }
+        return true;
+      }
+
+      // Initialize Starter Staff
+      workers.push(createWorker('BossAhChai', 5, 'WORK'));
+      workers.push(createWorker('Siti', 3, 'WORK'));
+      workers.push(createWorker('Ahmad', 2, 'WORK'));
+      workers.push(createWorker('Ali', 1, 'COFFEE'));
+      workers.push(createWorker('Nurul', 0, 'QUEUE'));
+      workers.push(createWorker('Hakim', 1, 'WORK'));
+      workers.push(createWorker('Aina', 2, 'WORK'));
+
+      // Initialize Town Commuter Cars
+      for (let i = 0; i < 6; i++) {
+        cars.push({
+          axis: i % 2 === 0 ? 'h' : 'v',
+          pos: Math.random(),
+          speed: 0.06 + Math.random() * 0.07,
+          dir: Math.random() > 0.5 ? 1 : -1,
+          color: ['#ef4444', '#38bdf8', '#fbbf24', '#f8fafc', '#10b981', '#a855f7'][i]
+        });
+      }
+
+      // ---------- SCENE SWITCHING ----------
+      function setScene(scene) {
+        currentScene = scene;
+        camCountdown = 12;
+        elSceneTitle.textContent = SCENE_INFO[scene].title;
+        elSceneSub.textContent = SCENE_INFO[scene].sub;
+        document.querySelectorAll('.scene-pill').forEach(btn => {
+          const active = btn.dataset.scene === scene;
+          btn.className = active
+            ? 'scene-pill text-[9px] font-bold px-2 py-0.5 rounded-full bg-sky-500 text-white transition'
+            : 'scene-pill text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+        });
+      }
+
+      document.querySelectorAll('.scene-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          AudioSys.pop();
+          setScene(btn.dataset.scene);
+        });
+      });
+
+      // ---------- UPDATE SIMULATION ----------
+      function update(dt) {
+        // Time cycle (1 real sec = ~6 game minutes)
+        gameMinutes = (gameMinutes + dt * 6) % (24 * 60);
+
+        // Weather cycle
+        weatherTimer -= dt;
+        if (weatherTimer <= 0) {
+          weatherTimer = 25 + Math.random() * 15;
+          const roll = Math.random();
+          weather = roll < 0.65 ? 'sunny' : (roll < 0.88 ? 'rain' : 'meteor');
+        }
+
+        // Camera auto-cycle
+        if (autoCycle) {
+          camCountdown -= dt;
+          if (camCountdown <= 0) {
+            const nextIdx = (SCENES.indexOf(currentScene) + 1) % SCENES.length;
+            setScene(SCENES[nextIdx]);
+          }
+        }
+        elCamTimerText.textContent = autoCycle ? `${Math.ceil(camCountdown)}s` : 'LOCK';
+
+        // Timers
+        if (coffeeRushTimer > 0) coffeeRushTimer = Math.max(0, coffeeRushTimer - dt);
+        if (fireDrillTimer > 0) fireDrillTimer = Math.max(0, fireDrillTimer - dt);
+        energy = Math.max(0, energy - dt * 1.4);
+
+        const expMult = (coffeeRushTimer > 0 || energy >= 75) ? 2 : 1;
+
+        // Company Level progression
+        const levelTarget = companyLevel * 250;
+        if (companyExp >= levelTarget) {
+          companyExp -= levelTarget;
+          companyLevel++;
+          AudioSys.promote();
+          showBanner(`🏆 COMPANY LEVEL ${companyLevel}!`, 'New Town Buildings Unlocked!', 'bg-purple-600/95', 3200);
+          logEvent(`🏢 Company reached Level ${companyLevel}!`, 'text-purple-300 font-bold');
+        }
+
+        // Update workers
+        workers.forEach(w => {
+          w.bobPhase += dt * 7;
+          if (w.speechTimer > 0) {
+            w.speechTimer -= dt;
+            if (w.speechTimer <= 0) w.speech = '';
+          }
+
+          // Fire drill override
+          if (fireDrillTimer > 0) {
+            w.nx += (0.5 - w.nx) * dt * 1.6;
+            w.ny += (0.85 - w.ny) * dt * 1.6;
+            if (!w.speech) { w.speech = 'RUN! 🚨'; w.speechTimer = 1.5; }
+            return;
+          }
+
+          w.stateTimer -= dt;
+
+          if (w.state === 'QUEUE') {
+            if (w.stateTimer <= 0) {
+              w.state = 'WALK_TO_DESK';
+              const d = w.rankIdx === 5 ? CEO_DESK : DESKS[w.deskIdx];
+              w.tx = d.nx; w.ty = d.ny + 0.04;
+              w.stateTimer = 4;
+            }
+          } else if (w.state === 'WALK_TO_DESK') {
+            const dx = w.tx - w.nx, dy = w.ty - w.ny;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 0.02) {
+              w.state = 'WORK';
+              w.stateTimer = 5 + Math.random() * 5;
+            } else {
+              w.nx += (dx / dist) * dt * 0.22;
+              w.ny += (dy / dist) * dt * 0.22;
+            }
+          } else if (w.state === 'WORK') {
+            const gain = (w.rankIdx === 5 ? 10 : 7) * expMult * dt;
+            w.exp += gain;
+            companyExp += gain * 0.15;
+            const req = RANKS[w.rankIdx].expMax;
+            if (w.exp >= req && w.rankIdx < RANKS.length - 1) {
+              promoteWorker(w);
+            }
+            if (w.stateTimer <= 0) {
+              if (Math.random() < 0.35) {
+                w.state = 'COFFEE';
+                w.tx = COFFEE_SPOT.nx; w.ty = COFFEE_SPOT.ny;
+                w.stateTimer = 4 + Math.random() * 2;
+                w.speech = 'Need coffee ☕'; w.speechTimer = 2.2;
+              } else {
+                w.stateTimer = 5 + Math.random() * 4;
+              }
+            }
+          } else if (w.state === 'COFFEE') {
+            const dx = w.tx - w.nx, dy = w.ty - w.ny;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 0.02) {
+              w.nx += (dx / dist) * dt * 0.22;
+              w.ny += (dy / dist) * dt * 0.22;
+            }
+            if (w.stateTimer <= 0) {
+              w.state = 'WALK_TO_DESK';
+              const d = w.rankIdx === 5 ? CEO_DESK : DESKS[w.deskIdx];
+              w.tx = d.nx; w.ty = d.ny + 0.04;
+              w.speech = 'Back to work 💻'; w.speechTimer = 2;
+            }
+          }
+        });
+
+        // Update cars in town map
+        cars.forEach(c => {
+          c.pos += c.speed * c.dir * dt;
+          if (c.pos > 1.1) c.pos = -0.1;
+          if (c.pos < -0.1) c.pos = 1.1;
+        });
+
+        // Update confetti particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 220 * dt;
+          p.life -= dt * 1.1;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // Update UI Stats
+        const internsCount = workers.filter(w => w.rankIdx === 0).length;
+        const activeCount = workers.filter(w => w.state === 'WORK' || w.state === 'COFFEE').length;
+        elStaff.textContent = workers.length;
+        elActive.textContent = activeCount;
+        elInterns.textContent = internsCount;
+        elLevel.textContent = companyLevel;
+
+        const pct = Math.min(100, Math.round((companyExp / levelTarget) * 100));
+        elMilestonePct.textContent = `${pct}%`;
+        elMilestoneBar.style.width = `${pct}%`;
+        elMilestoneText.textContent = companyLevel === 1 ? 'Unlock Cafe & Park' : (companyLevel === 2 ? 'Unlock Metro HQ' : 'Skyline Tower Max!');
+
+        elEnergyBar.style.width = `${Math.min(100, Math.round(energy))}%`;
+        if (expMult === 2) {
+          elBoostBadge.textContent = coffeeRushTimer > 0 ? `2× (${Math.ceil(coffeeRushTimer)}s)` : '2× EXP!';
+          elBoostBadge.className = 'text-[8px] font-black px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 animate-pulse';
+        } else {
+          elBoostBadge.textContent = '1× EXP';
+          elBoostBadge.className = 'text-[8px] font-black px-1.5 py-0.2 rounded bg-slate-700 text-slate-300';
+        }
+
+        // Time / Weather Header
+        elTimeLabel.textContent = formatTime(gameMinutes);
+        const h = gameMinutes / 60;
+        if (h >= 6 && h < 12) elDayPhase.textContent = 'Morning';
+        else if (h >= 12 && h < 17) elDayPhase.textContent = 'Afternoon';
+        else if (h >= 17 && h < 20) elDayPhase.textContent = 'Sunset';
+        else elDayPhase.textContent = 'Night';
+
+        elWeatherIcon.textContent = weather === 'sunny' ? '☀️' : (weather === 'rain' ? '🌧️' : '🌠');
+      }
+
+      // ---------- DRAWING HELPERS ----------
+      function drawRoundedRect(x, y, w, h, r, fill, stroke) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+        if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+      }
+
+      function drawChibi(w, x, y, showExp = true) {
+        const bob = Math.sin(w.bobPhase) * 2;
+        const r = RANKS[w.rankIdx];
+
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.beginPath();
+        ctx.ellipse(x, y + 12, 9, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Body
+        drawRoundedRect(x - 7, y - 3 + bob, 14, 13, 5, w.shirt, '#0f172a');
+
+        // Head
+        ctx.beginPath();
+        ctx.arc(x, y - 10 + bob, 8.5, 0, Math.PI * 2);
+        ctx.fillStyle = w.skin;
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Eyes
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(x - 3.5, y - 11 + bob, 2, 2.5);
+        ctx.fillRect(x + 1.5, y - 11 + bob, 2, 2.5);
+
+        // Crown for CEO
+        if (w.rankIdx === 5) {
+          ctx.font = '11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('👑', x, y - 20 + bob);
+        }
+
+        // Name Tag + Rank Dot
+        ctx.font = 'bold 9px Inter, sans-serif';
+        const tw = ctx.measureText(w.name).width + 10;
+        drawRoundedRect(x - tw / 2, y - 34 + bob, tw, 12, 4, 'rgba(15,23,42,0.88)', r.color);
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.fillText(w.name, x, y - 25 + bob);
+
+        // EXP Bar above head
+        if (showExp && w.rankIdx < 5) {
+          const bw = 24;
+          const pct = Math.min(1, w.exp / r.expMax);
+          ctx.fillStyle = 'rgba(15,23,42,0.85)';
+          ctx.fillRect(x - bw / 2, y - 39 + bob, bw, 3.5);
+          ctx.fillStyle = r.color;
+          ctx.fillRect(x - bw / 2, y - 39 + bob, bw * pct, 3.5);
+        }
+
+        // Speech Bubble
+        if (w.speech) {
+          ctx.font = 'bold 9px Inter, sans-serif';
+          const sw = ctx.measureText(w.speech).width + 10;
+          drawRoundedRect(x - sw / 2, y - 56 + bob, sw, 15, 6, '#ffffff', '#334155');
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(w.speech, x, y - 45.5 + bob);
+        }
+      }
+
+      // ---------- SCENE 1: OFFICE FLOOR ----------
+      function drawOfficeScene() {
+        // Warm wooden floor base
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, 0, width, height);
+
+        // Floor tile grid
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(10, 48, width - 20, height - 60);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1;
+        for (let gx = 10; gx < width - 10; gx += 28) {
+          ctx.beginPath(); ctx.moveTo(gx, 48); ctx.lineTo(gx, height - 12); ctx.stroke();
+        }
+        for (let gy = 48; gy < height - 12; gy += 28) {
+          ctx.beginPath(); ctx.moveTo(10, gy); ctx.lineTo(width - 10, gy); ctx.stroke();
+        }
+
+        // HR Reception Zone (Top-Left)
+        drawRoundedRect(18, 56, width * 0.44, 72, 10, '#dbeafe', '#3b82f6');
+        ctx.fillStyle = '#1d4ed8';
+        ctx.font = 'bold 9px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('📋 HR RECEPTION (AUTO-JOIN)', 26, 70);
+
+        // CEO Corner Office (Top-Right)
+        drawRoundedRect(width * 0.52, 56, width * 0.43, 86, 10, '#f3e8ff', '#9333ea');
+        ctx.fillStyle = '#6b21a8';
+        ctx.fillText('👑 CEO OFFICE', width * 0.55, 70);
+        drawRoundedRect(width * CEO_DESK.nx - 26, height * CEO_DESK.ny - 12, 52, 20, 5, '#581c87', '#3b0764');
+
+        // Pantry / Coffee Zone (Right-Mid)
+        drawRoundedRect(width * 0.66, height * 0.34, width * 0.29, 130, 10, '#ffedd5', '#f97316');
+        ctx.fillStyle = '#c2410c';
+        ctx.fillText('☕ PANTRY', width * 0.69, height * 0.375);
+        // Coffee Machine
+        drawRoundedRect(width * COFFEE_SPOT.nx - 14, height * COFFEE_SPOT.ny - 22, 28, 22, 4, '#475569', '#0f172a');
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(width * COFFEE_SPOT.nx - 8, height * COFFEE_SPOT.ny - 14, 16, 6);
+
+        // Work Desks
+        DESKS.forEach((d, idx) => {
+          const dx = width * d.nx;
+          const dy = height * d.ny;
+          drawRoundedRect(dx - 32, dy - 14, 64, 24, 5, '#92400e', '#451a03');
+          // Monitor
+          drawRoundedRect(dx - 11, dy - 11, 22, 10, 2, '#0f172a', '#64748b');
+          ctx.fillStyle = idx % 2 === 0 ? '#38bdf8' : '#34d399';
+          ctx.fillRect(dx - 9, dy - 9, 18, 6);
+        });
+
+        // Draw Workers sorted by Y for depth
+        const sorted = [...workers].sort((a, b) => a.ny - b.ny);
+        sorted.forEach(w => drawChibi(w, w.nx * width, w.ny * height, true));
+      }
+
+      // ---------- SCENE 2: BOARDROOM ----------
+      function drawBoardroomScene() {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, width, height);
+
+        // Carpet
+        drawRoundedRect(14, 52, width - 28, height - 66, 14, '#0f172a', '#334155');
+        drawRoundedRect(26, 130, width - 52, height - 180, 18, '#1e3a8a', '#3b82f6');
+
+        // Projector Screen at Top
+        drawRoundedRect(width * 0.14, 64, width * 0.72, 54, 6, '#f8fafc', '#475569');
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Q4 REVENUE: +${companyLevel * 28}%`, width / 2, 84);
+        // Simple Bar Chart on Screen
+        const bars = [20, 32, 26, 44, 50];
+        bars.forEach((bh, i) => {
+          ctx.fillStyle = i === 4 ? '#10b981' : '#3b82f6';
+          ctx.fillRect(width * 0.30 + i * 28, 112 - bh * 0.45, 16, bh * 0.45);
+        });
+
+        // Big Conference Table
+        const tx = width / 2 - 68, ty = height * 0.40, tw = 136, th = 190;
+        drawRoundedRect(tx, ty, tw, th, 28, '#78350f', '#451a03');
+        drawRoundedRect(tx + 12, ty + 14, tw - 24, th - 28, 18, '#92400e', null);
+
+        // Seat top-rank characters around the table
+        const execs = [...workers].sort((a, b) => b.rankIdx - a.rankIdx).slice(0, 6);
+        const seats = [
+          { x: width / 2, y: ty - 14 },
+          { x: tx - 18, y: ty + 48 },
+          { x: tx + tw + 18, y: ty + 48 },
+          { x: tx - 18, y: ty + 128 },
+          { x: tx + tw + 18, y: ty + 128 },
+          { x: width / 2, y: ty + th + 20 }
+        ];
+        execs.forEach((w, i) => {
+          if (seats[i]) drawChibi(w, seats[i].x, seats[i].y, false);
+        });
+      }
+
+      // ---------- SCENE 3: TOWN MAP ----------
+      function drawTownMapScene() {
+        // Lush grass background
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(0, 0, width, height);
+
+        // Cross Roads
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, height * 0.46, width, 42);
+        ctx.fillRect(width * 0.44, 0, 42, height);
+
+        // Road Dashes
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([10, 10]);
+        ctx.beginPath(); ctx.moveTo(0, height * 0.46 + 21); ctx.lineTo(width, height * 0.46 + 21); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(width * 0.44 + 21, 0); ctx.lineTo(width * 0.44 + 21, height); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Buildings
+        const drawBuilding = (x, y, w, h, color, label, unlocked = true) => {
+          drawRoundedRect(x + 4, y + 6, w, h, 8, 'rgba(0,0,0,0.35)', null);
+          drawRoundedRect(x, y, w, h, 8, unlocked ? color : '#475569', '#0f172a');
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 9px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(unlocked ? label : '🔒 LOCKED', x + w / 2, y + h / 2 + 3);
+        };
+
+        drawBuilding(20, 74, 128, 110, '#2563eb', '🏢 OFFICE HQ', true);
+        drawBuilding(width - 142, 74, 122, 110, '#d97706', '☕ TOWN CAFE', companyLevel >= 1);
+        drawBuilding(20, height * 0.58, 128, 115, '#16a34a', '🌳 CENTRAL PARK', companyLevel >= 1);
+        drawBuilding(width - 142, height * 0.58, 122, 115, '#7c3aed', '🚇 METRO STATION', companyLevel >= 2);
+
+        // Moving Commuter Cars
+        cars.forEach(c => {
+          ctx.fillStyle = c.color;
+          if (c.axis === 'h') {
+            const cx = c.pos * width;
+            const cy = c.dir > 0 ? height * 0.46 + 26 : height * 0.46 + 6;
+            drawRoundedRect(cx - 10, cy, 20, 10, 3, c.color, '#0f172a');
+          } else {
+            const cx = c.dir > 0 ? width * 0.44 + 6 : width * 0.44 + 26;
+            const cy = c.pos * height;
+            drawRoundedRect(cx, cy - 10, 10, 20, 3, c.color, '#0f172a');
+          }
+        });
+      }
+
+      // ---------- LIGHTING & WEATHER OVERLAY ----------
+      function drawAtmosphere() {
+        const h = gameMinutes / 60;
+        if (h >= 17 && h < 20) {
+          ctx.fillStyle = 'rgba(249, 115, 22, 0.16)';
+          ctx.fillRect(0, 0, width, height);
+        } else if (h >= 20 || h < 6) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        if (weather === 'rain') {
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+          ctx.lineWidth = 1.5;
+          for (let i = 0; i < 24; i++) {
+            const rx = ((i * 53 + performance.now() * 0.12) % width);
+            const ry = ((i * 71 + performance.now() * 0.42) % height);
+            ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + 12); ctx.stroke();
+          }
+        } else if (weather === 'meteor') {
+          const mx = (performance.now() * 0.18) % (width + 120) - 60;
+          const my = (performance.now() * 0.12) % (height * 0.6);
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - 28, my - 18); ctx.stroke();
+        }
+      }
+
+      // ---------- MAIN RENDER LOOP ----------
+      function render() {
+        ctx.clearRect(0, 0, width, height);
+        if (currentScene === 'office') drawOfficeScene();
+        else if (currentScene === 'boardroom') drawBoardroomScene();
+        else drawTownMapScene();
+
+        drawAtmosphere();
+
+        // Draw Confetti Particles
+        particles.forEach(p => {
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x, p.y, p.size, p.size);
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // ---------- SIMULATOR CONTROLS ----------
+      document.getElementById('btnJoin').addEventListener('click', () => {
+        if (workers.length >= 24) workers.shift();
+        const nw = createWorker(nextName(), 0, 'QUEUE');
+        nw.speech = 'Hi! New Intern 👋';
+        nw.speechTimer = 2.5;
+        workers.push(nw);
+        AudioSys.join();
+        logEvent(`@${nw.name} joined as Intern (HR Queue)`, 'text-emerald-300');
+      });
+
+      document.getElementById('btnLike').addEventListener('click', () => {
+        energy = Math.min(100, energy + 18);
+        spawnHeart();
+        AudioSys.pop();
+        logEvent('❤️ Viewer Likes boosted Coffee Energy!', 'text-rose-300');
+      });
+
+      document.getElementById('btnCmdWork').addEventListener('click', () => {
+        const w = workers[Math.floor(Math.random() * workers.length)];
+        if (!w) return;
+        w.state = 'WALK_TO_DESK';
+        const d = w.rankIdx === 5 ? CEO_DESK : DESKS[w.deskIdx];
+        w.tx = d.nx; w.ty = d.ny + 0.04;
+        w.exp += 25;
+        w.speech = '!work Grinding! 💻'; w.speechTimer = 2.5;
+        AudioSys.pop();
+        logEvent(`@${w.name} used !work (+25 EXP)`, 'text-sky-300');
+      });
+
+      document.getElementById('btnCmdCoffee').addEventListener('click', () => {
+        const w = workers[Math.floor(Math.random() * workers.length)];
+        if (!w) return;
+        w.state = 'COFFEE';
+        w.tx = COFFEE_SPOT.nx; w.ty = COFFEE_SPOT.ny;
+        w.stateTimer = 4;
+        w.speech = '!coffee Break time ☕'; w.speechTimer = 2.5;
+        energy = Math.min(100, energy + 10);
+        AudioSys.pop();
+        logEvent(`@${w.name} used !coffee (Energy +10)`, 'text-orange-300');
+      });
+
+      document.getElementById('btnGiftCoffee').addEventListener('click', () => {
+        coffeeRushTimer = 10;
+        energy = 100;
+        AudioSys.promote();
+        showBanner('☕ COFFEE RUSH!', '2× EXP Speed for 10 Seconds!', 'bg-orange-600/95', 3200);
+        logEvent('🎁 Small Gift triggered COFFEE RUSH (2× EXP)!', 'text-orange-300 font-bold');
+      });
+
+      document.getElementById('btnGiftPromote').addEventListener('click', () => {
+        const eligible = workers.filter(w => w.rankIdx < 5);
+        if (!eligible.length) return;
+        const pick = eligible[Math.floor(Math.random() * eligible.length)];
+        promoteWorker(pick);
+        showBanner(`🌹 @${pick.name} PROMOTED!`, `New Rank: ${RANKS[pick.rankIdx].name}`, 'bg-emerald-600/95', 2800);
+      });
+
+      document.getElementById('btnGiftFire').addEventListener('click', () => {
+        fireDrillTimer = 5;
+        AudioSys.alarm();
+        showBanner('🚨 FIRE DRILL EVACUATION!', 'All staff rush to the assembly point!', 'bg-rose-600/95', 4500);
+        logEvent('🚨 Big Gift triggered FIRE DRILL EVACUATION!', 'text-rose-400 font-bold');
+      });
+
+      document.getElementById('btnGiftCeo').addEventListener('click', () => {
+        const eligible = workers.filter(w => w.rankIdx < 5);
+        const pick = eligible[Math.floor(Math.random() * eligible.length)] || workers[0];
+        if (!pick) return;
+        pick.rankIdx = 5;
+        pick.exp = 999;
+        pick.speech = 'I AM THE CEO NOW! 👑';
+        pick.speechTimer = 4;
+        companyExp += 120;
+        AudioSys.promote();
+        spawnConfetti(width / 2, height / 2, 36);
+        showBanner(`👑 CEO TAKEOVER: @${pick.name}!`, 'Bow down to the new Boss!', 'bg-purple-600/95', 4000);
+        logEvent(`👑 MEGA GIFT: @${pick.name} is now CEO!`, 'text-purple-300 font-bold');
+      });
+
+      autoCamToggle.addEventListener('change', (e) => {
+        autoCycle = e.target.checked;
+      });
+
+      muteBtn.addEventListener('click', () => {
+        AudioSys.muted = !AudioSys.muted;
+        muteBtn.textContent = AudioSys.muted ? '🔇 SFX OFF' : '🔊 SFX ON';
+      });
+
+      window.onload = () => requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
